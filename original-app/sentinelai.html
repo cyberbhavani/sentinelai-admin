@@ -1,0 +1,2375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebPwn Collective // Unified Attack Surface Intelligence</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Inter:wght@300;400;500;600&display=swap');
+:root{
+  --bg:#04080f;--surface:#0a0f1a;--s2:#0f1724;--border:#162030;
+  --accent:#00c8ff;--accent2:#6d28d9;--green:#00e87a;--yellow:#f59e0b;
+  --red:#f43f5e;--orange:#fb923c;--pink:#e879f9;--teal:#2dd4bf;
+  --text:#e2e8f0;--muted:#3d5470;--muted2:#5a7a96;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;display:flex;flex-direction:column}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 50% -20%,rgba(0,200,255,.06),transparent);pointer-events:none;z-index:0;transition:background .6s}
+body.phase2::before{background:radial-gradient(ellipse 80% 50% at 50% -20%,rgba(109,40,217,.08),transparent)}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* ── HEADER ── */
+header{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 26px;height:50px;border-bottom:1px solid var(--border);background:rgba(4,8,15,.98);backdrop-filter:blur(12px);flex-shrink:0}
+.logo{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;letter-spacing:.16em;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;transition:background .5s}
+body.phase2 .logo{background:linear-gradient(90deg,#e879f9,#6d28d9);-webkit-background-clip:text}
+.logo-sub{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:.12em;margin-left:10px;-webkit-text-fill-color:var(--muted2)}
+.header-right{display:flex;align-items:center;gap:12px}
+.phase-pill{font-family:'JetBrains Mono',monospace;font-size:9px;padding:3px 9px;border:1px solid var(--accent2);color:var(--accent2);border-radius:2px;letter-spacing:.1em;transition:all .3s}
+body.phase2 .phase-pill{border-color:var(--pink);color:var(--pink)}
+.phase-switch-btn{font-family:'JetBrains Mono',monospace;font-size:9px;padding:3px 9px;border:1px solid var(--border);color:var(--muted2);border-radius:2px;letter-spacing:.08em;cursor:pointer;background:rgba(255,255,255,.02);transition:all .15s}
+.phase-switch-btn:hover{border-color:var(--muted2);color:var(--text)}
+#hdr-status{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted2);display:flex;align-items:center;gap:5px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--border)}
+.dot.active{background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 1.4s infinite}
+.dot.ready{background:var(--green);box-shadow:0 0 6px var(--green)}
+.dot.warn{background:var(--yellow)}
+.dot.pink{background:var(--pink);box-shadow:0 0 8px var(--pink);animation:blink 1.4s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ── PHASE WRAPPER ── */
+.phase-view{display:none;flex:1;overflow:hidden}
+.phase-view.active{display:flex;flex-direction:column;flex:1}
+
+/* ── LAYOUT ── */
+main{flex:1;display:grid;grid-template-columns:340px 1fr;overflow:hidden;position:relative;z-index:1}
+body.phase2 main{grid-template-columns:320px 1fr}
+
+/* ── LEFT PANEL ── */
+.lp{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;background:rgba(10,15,26,.6)}
+.lp-sec{border-bottom:1px solid var(--border);padding:13px 16px}
+.sec-lbl{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase;margin-bottom:9px;display:flex;align-items:center;gap:7px}
+.sec-lbl::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── INPUTS ── */
+textarea,input[type=text],input[type=password]{width:100%;background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:3px;color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:11px;padding:8px 10px;outline:none;transition:border-color .2s;resize:vertical;line-height:1.6}
+textarea{min-height:80px}
+textarea:focus,input:focus{border-color:rgba(0,200,255,.4);box-shadow:0 0 0 2px rgba(0,200,255,.07)}
+textarea::placeholder,input::placeholder{color:var(--muted)}
+select{background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:3px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:9px;padding:4px 7px;outline:none;cursor:pointer;flex:1}
+select:focus{border-color:rgba(232,121,249,.4)}
+input[type=range]{flex:1;accent-color:var(--pink);cursor:pointer}
+.range-val{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--pink);min-width:28px;text-align:right}
+
+/* ── PHASE 1 TOOLS ── */
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.tt{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:3px;cursor:pointer;background:rgba(255,255,255,.01);transition:all .15s;user-select:none}
+.tt:hover{border-color:var(--accent);background:rgba(0,200,255,.04)}
+.tt.on{border-color:rgba(0,200,255,.35);background:rgba(0,200,255,.07)}
+.tt .d{width:5px;height:5px;border-radius:50%;background:var(--border);flex-shrink:0}
+.tt.on .d{background:var(--green);box-shadow:0 0 5px var(--green)}
+.tt-name{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text)}
+.tt-cat{font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted);margin-left:auto}
+
+/* ── AI ENGINE ── */
+.ai-engines{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.ae{padding:4px 9px;border:1px solid var(--border);border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);cursor:pointer;transition:all .15s;user-select:none}
+.ae:hover{border-color:var(--accent2);color:var(--text)}
+.ae.on{border-color:var(--accent2);color:#a78bfa;background:rgba(109,40,217,.1)}
+.ae-status{font-size:8px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:4px}
+
+/* ── STATS ── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.stat{background:rgba(255,255,255,.015);border:1px solid var(--border);border-radius:3px;padding:7px 8px;text-align:center}
+.stat-v{font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700;color:var(--accent);display:block;line-height:1;margin-bottom:2px}
+.stat-l{font-size:7px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.p2stat-v{color:var(--pink)}
+
+/* ── FILTERS ── */
+.filters{display:flex;gap:4px;flex-wrap:wrap}
+.fb{padding:3px 8px;border-radius:2px;border:1px solid var(--border);background:transparent;cursor:pointer;font-size:8px;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;transition:all .15s;color:var(--muted)}
+.fb:hover{color:var(--text);border-color:var(--muted)}
+.fb.sel{color:var(--accent);border-color:var(--accent);background:rgba(0,200,255,.07)}
+.fb.cr{color:var(--red);border-color:rgba(244,63,94,.4)}
+.fb.hi{color:var(--orange);border-color:rgba(251,146,60,.4)}
+.fb.me{color:var(--yellow);border-color:rgba(245,158,11,.4)}
+.fb.lo{color:var(--green);border-color:rgba(0,232,122,.3)}
+
+/* ── PROGRESS ── */
+.prog-wrap{height:2px;background:rgba(255,255,255,.05);border-radius:1px;overflow:hidden;margin:7px 0}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:1px;transition:width .4s ease;width:0%}
+.prog-wrap.p2 .prog-fill{background:linear-gradient(90deg,var(--accent2),var(--pink))}
+
+/* ── BUTTONS ── */
+.run-btn{width:100%;padding:11px;background:linear-gradient(135deg,#0077ff,var(--accent2));border:none;border-radius:3px;color:#fff;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.14em;cursor:pointer;transition:opacity .2s;text-transform:uppercase}
+.run-btn.p2{background:linear-gradient(135deg,#6d28d9,#be185d)}
+.run-btn:hover:not(:disabled){opacity:.85}
+.run-btn:disabled{opacity:.3;cursor:not-allowed}
+.stop-btn{width:100%;padding:8px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.35);border-radius:3px;color:var(--red);font-family:'JetBrains Mono',monospace;font-size:10px;cursor:pointer;letter-spacing:.1em;margin-top:5px;display:none}
+.stop-btn:hover{background:rgba(244,63,94,.2)}
+.phase-btn{width:100%;padding:10px;background:linear-gradient(135deg,rgba(0,232,122,.12),rgba(0,200,255,.08));border:1px solid rgba(0,232,122,.35);border-radius:3px;color:var(--green);font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.14em;cursor:pointer;transition:all .2s;text-transform:uppercase;margin-top:5px;display:none;animation:pulseborder 2s infinite}
+.phase-btn:hover{background:linear-gradient(135deg,rgba(0,232,122,.22),rgba(0,200,255,.14));box-shadow:0 0 14px rgba(0,232,122,.2)}
+@keyframes pulseborder{0%,100%{border-color:rgba(0,232,122,.35)}50%{border-color:rgba(0,232,122,.7)}}
+
+/* ── RIGHT PANEL ── */
+.rp{display:flex;flex-direction:column;overflow:hidden}
+.tab-bar{display:flex;border-bottom:1px solid var(--border);background:rgba(4,8,15,.8);flex-shrink:0;overflow-x:auto}
+.tab-bar::-webkit-scrollbar{height:0}
+.tab{padding:11px 15px;font-size:9px;font-family:'JetBrains Mono',monospace;letter-spacing:.09em;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;user-select:none}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.p2tabs .tab.on{color:var(--pink);border-bottom-color:var(--pink)}
+.tab .badge{display:inline-block;margin-left:4px;background:var(--accent2);color:#fff;font-size:7px;padding:1px 5px;border-radius:8px;font-weight:700}
+.tab .badge.red{background:#be185d}
+
+.pb{flex:1;overflow-y:auto;overflow-x:hidden}
+.tc{display:none}
+.tc.on{display:block}
+
+/* ── TERMINAL ── */
+.term{padding:13px 16px;font-family:'JetBrains Mono',monospace;font-size:10.5px;line-height:1.75;min-height:100%}
+.le{display:flex;gap:9px;align-items:flex-start;padding:1px 0;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateX(-2px)}to{opacity:1;transform:translateX(0)}}
+.lt{color:var(--muted);flex-shrink:0;font-size:8.5px;padding-top:2px;min-width:60px}
+.lk{min-width:80px;flex-shrink:0;font-size:8.5px;padding-top:2px;font-weight:600}
+.lm{word-break:break-all;font-size:10.5px}
+.lm.info{color:var(--accent)}
+.lm.success{color:var(--green)}
+.lm.warning{color:var(--yellow)}
+.lm.error{color:var(--red)}
+.lm.find{color:var(--orange)}
+.lm.system{color:var(--muted2)}
+.lm.ai{color:#c4b5fd}
+.lm.phase{color:var(--pink)}
+.lm.vuln{color:var(--red);font-weight:600}
+.sep-line{border:none;border-top:1px solid var(--border);margin:5px 0;opacity:.4}
+
+/* ── FINDINGS ── */
+.fw{padding:13px 16px}
+.fc{border:1px solid var(--border);border-radius:4px;margin-bottom:7px;overflow:hidden;animation:fi .3s ease}
+.fh{display:flex;align-items:center;gap:9px;padding:8px 11px;background:rgba(255,255,255,.018);cursor:pointer}
+.fd{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--accent);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb2{padding:11px;display:none;border-top:1px solid var(--border)}
+.fb2.open{display:block}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:7px}
+.mi{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted)}
+.mi span{color:var(--text)}
+.pbadges{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.pb2{font-family:'JetBrains Mono',monospace;font-size:9px;padding:2px 7px;border-radius:2px;color:var(--accent);background:rgba(0,200,255,.07);border:1px solid rgba(0,200,255,.18)}
+.ai-reason{margin-top:8px;padding:7px 10px;background:rgba(109,40,217,.06);border-left:2px solid var(--accent2);font-size:11px;color:var(--muted2);border-radius:0 3px 3px 0;line-height:1.6}
+.ai-reason strong{color:#a78bfa}
+
+/* ── CVE CARDS ── */
+.cve-wrap{padding:13px 16px}
+.cve-card{border:1px solid var(--border);border-radius:4px;margin-bottom:7px;overflow:hidden;animation:fi .3s ease}
+.cve-card.critical{border-color:rgba(244,63,94,.3);background:rgba(244,63,94,.03)}
+.cve-card.high{border-color:rgba(251,146,60,.3);background:rgba(251,146,60,.03)}
+.cve-card.medium{border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.02)}
+.cve-h{display:flex;align-items:center;gap:8px;padding:8px 11px;cursor:pointer}
+.cve-id{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--text)}
+.cve-score{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700}
+.cve-score.crit{color:var(--red)}
+.cve-score.high{color:var(--orange)}
+.cve-score.med{color:var(--yellow)}
+.cve-score.low{color:var(--green)}
+.cve-desc{font-size:11px;color:var(--muted2);line-height:1.6;padding:8px 11px;border-top:1px solid var(--border);display:none}
+.cve-desc.open{display:block}
+.cwe-badge{font-family:'JetBrains Mono',monospace;font-size:8px;padding:2px 6px;background:rgba(109,40,217,.12);border:1px solid rgba(109,40,217,.25);color:#a78bfa;border-radius:2px;margin-right:4px}
+
+/* ── ATTACK VECTORS ── */
+.atk-section{padding:13px 16px}
+.atk-card{border:1px solid var(--border);border-radius:4px;margin-bottom:8px;overflow:hidden;background:rgba(244,63,94,.02)}
+.atk-card.observed{border-color:rgba(244,63,94,.35);background:rgba(244,63,94,.04)}
+.atk-card.possible{border-color:rgba(251,146,60,.3);background:rgba(251,146,60,.03)}
+.atk-card.oriented{border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.02)}
+.atk-h{display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer}
+.atk-label{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;flex:1;color:var(--text)}
+.atk-type-pill{font-family:'JetBrains Mono',monospace;font-size:7px;padding:2px 6px;border-radius:2px;letter-spacing:.06em}
+.atk-type-pill.observed{background:rgba(244,63,94,.15);color:var(--red);border:1px solid rgba(244,63,94,.3)}
+.atk-type-pill.possible{background:rgba(251,146,60,.12);color:var(--orange);border:1px solid rgba(251,146,60,.28)}
+.atk-type-pill.oriented{background:rgba(245,158,11,.12);color:var(--yellow);border:1px solid rgba(245,158,11,.28)}
+.atk-body{padding:9px 11px;border-top:1px solid var(--border);display:none;font-size:11px;color:var(--muted2);line-height:1.7}
+.atk-body.open{display:block}
+.atk-cve-ref{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.atk-cve-pill{font-family:'JetBrains Mono',monospace;font-size:8px;padding:2px 6px;background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.2);color:var(--red);border-radius:2px;cursor:pointer}
+
+/* ── TAGS ── */
+.tag{font-size:7px;font-family:'JetBrains Mono',monospace;letter-spacing:.07em;padding:2px 5px;border-radius:2px;text-transform:uppercase;font-weight:700;flex-shrink:0}
+.tag.critical{background:rgba(244,63,94,.12);color:var(--red);border:1px solid rgba(244,63,94,.3)}
+.tag.high{background:rgba(251,146,60,.11);color:var(--orange);border:1px solid rgba(251,146,60,.28)}
+.tag.medium{background:rgba(245,158,11,.11);color:var(--yellow);border:1px solid rgba(245,158,11,.28)}
+.tag.low{background:rgba(0,232,122,.08);color:var(--green);border:1px solid rgba(0,232,122,.22)}
+.tag.admin{background:rgba(109,40,217,.13);color:#a78bfa;border:1px solid rgba(109,40,217,.28)}
+.tag.api{background:rgba(0,200,255,.09);color:var(--accent);border:1px solid rgba(0,200,255,.2)}
+.tag.staging{background:rgba(251,146,60,.09);color:var(--orange);border:1px solid rgba(251,146,60,.2)}
+.tag.dev{background:rgba(245,158,11,.09);color:var(--yellow);border:1px solid rgba(245,158,11,.2)}
+.tag.cdn{background:rgba(99,102,241,.09);color:#818cf8;border:1px solid rgba(99,102,241,.2)}
+.tag.mail{background:rgba(232,121,249,.09);color:#e879f9;border:1px solid rgba(232,121,249,.2)}
+.tag.storage{background:rgba(16,185,129,.09);color:#34d399;border:1px solid rgba(16,185,129,.2)}
+.tag.web{background:rgba(100,116,139,.1);color:var(--muted2);border:1px solid rgba(100,116,139,.22)}
+.tag.db{background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.22)}
+.tag.vpn{background:rgba(244,63,94,.1);color:var(--red);border:1px solid rgba(244,63,94,.22)}
+.tag.monitoring{background:rgba(45,212,191,.09);color:var(--teal);border:1px solid rgba(45,212,191,.2)}
+.chev{transition:transform .2s;font-size:9px;color:var(--muted)}
+.chev.open{transform:rotate(90deg)}
+
+/* ── JSON ── */
+.jw{padding:13px 16px}
+.jctrl{display:flex;gap:5px;margin-bottom:9px;flex-wrap:wrap}
+.jbtn{padding:4px 10px;background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:2px;color:var(--muted2);font-family:'JetBrains Mono',monospace;font-size:8px;cursor:pointer;transition:all .15s}
+.jbtn:hover{color:var(--accent);border-color:var(--accent)}
+.p2tabs .jbtn:hover{color:var(--pink);border-color:var(--pink)}
+pre.jo{background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:4px;padding:12px;overflow:auto;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.7;color:#94a3b8;max-height:calc(100vh - 220px)}
+.jk{color:#7dd3fc}.js{color:#86efac}.jn{color:#fbbf24}.jb{color:#f87171}
+
+/* ── AI INTEL ── */
+.aw{padding:16px 18px}
+.ai-sec{margin-bottom:18px}
+.ai-sec-t{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--accent2);letter-spacing:.14em;text-transform:uppercase;margin-bottom:9px;display:flex;align-items:center;gap:7px}
+.ai-sec-t::before{content:'▸';color:var(--accent)}
+.ai-p{font-size:12.5px;line-height:1.8;color:var(--text)}
+.vuln-list{margin-top:6px;padding-left:13px;line-height:2;font-size:11.5px;color:var(--muted2)}
+.risk-meter{display:flex;align-items:center;gap:10px;margin-top:8px}
+.risk-bar{flex:1;height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
+.risk-fill{height:100%;border-radius:3px;transition:width .8s ease}
+
+/* ── CLUSTER CARDS ── */
+.cluster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin-bottom:6px}
+.cluster-card{background:rgba(255,255,255,.018);border:1px solid var(--border);border-radius:6px;padding:11px;position:relative;overflow:hidden;cursor:pointer;transition:border-color .15s,transform .1s}
+.cluster-card:hover{border-color:rgba(0,200,255,.3);transform:translateY(-1px)}
+.cluster-card::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(0,200,255,.04),transparent);pointer-events:none}
+.cluster-card.type-admin::before{background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(244,63,94,.07),transparent)}
+.cluster-card.type-api::before{background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(0,200,255,.06),transparent)}
+.cluster-card.type-db::before{background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(239,68,68,.07),transparent)}
+.cluster-card.type-dev::before{background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(245,158,11,.06),transparent)}
+.cluster-card.type-mail::before{background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(232,121,249,.06),transparent)}
+.cluster-t{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--accent);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.cluster-count{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;color:var(--text);line-height:1;margin-bottom:4px}
+.cluster-sub{font-family:'JetBrains Mono',monospace;font-size:7.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px}
+.cluster-pills{display:flex;flex-wrap:wrap;gap:3px}
+.cp{font-family:'JetBrains Mono',monospace;font-size:7.5px;padding:1px 5px;background:rgba(255,255,255,.035);border-radius:2px;color:var(--muted2);border:1px solid rgba(255,255,255,.04)}
+.cluster-bar{height:2px;background:rgba(255,255,255,.06);border-radius:1px;margin-top:8px;overflow:hidden}
+.cluster-bar-fill{height:100%;border-radius:1px;background:var(--accent)}
+.cluster-card.type-admin .cluster-bar-fill{background:var(--red)}
+.cluster-card.type-api .cluster-bar-fill{background:var(--accent)}
+.cluster-card.type-db .cluster-bar-fill{background:#f87171}
+.cluster-card.type-dev .cluster-bar-fill{background:var(--yellow)}
+.cluster-card.type-mail .cluster-bar-fill{background:var(--pink)}
+.cluster-card.type-vpn .cluster-bar-fill{background:var(--red)}
+.cluster-card.type-monitoring .cluster-bar-fill{background:var(--orange)}
+
+/* ── PHASE 2 BANNER ── */
+.phase2-banner{margin-top:18px;padding:14px 16px;border:1px solid rgba(0,232,122,.25);border-radius:6px;background:rgba(0,232,122,.04);display:none}
+.phase2-banner.visible{display:block;animation:fi .4s ease}
+.phase2-title{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--green);letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.phase2-title::before{content:'▶';font-size:8px}
+.phase2-body{font-size:12px;color:var(--muted2);line-height:1.7;margin-bottom:10px}
+.phase2-targets{display:flex;flex-direction:column;gap:4px;margin-bottom:11px}
+.phase2-target{display:flex;align-items:center;gap:7px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text);padding:5px 8px;background:rgba(255,255,255,.018);border:1px solid var(--border);border-radius:3px}
+.phase2-target::before{content:'→';color:var(--green);font-size:8px}
+.phase2-go{display:inline-block;padding:8px 16px;background:linear-gradient(135deg,rgba(0,232,122,.15),rgba(0,200,255,.1));border:1px solid rgba(0,232,122,.4);border-radius:3px;color:var(--green);font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.1em;cursor:pointer;text-transform:uppercase;transition:all .2s}
+.phase2-go:hover{background:linear-gradient(135deg,rgba(0,232,122,.25),rgba(0,200,255,.18));box-shadow:0 0 16px rgba(0,232,122,.15)}
+
+/* ── ENUM RECS ── */
+.enum-recommend{padding:13px 16px;border-top:1px solid var(--border)}
+.enum-card{border:1px solid var(--border);border-radius:4px;margin-bottom:6px;overflow:hidden}
+.enum-h{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(109,40,217,.04)}
+.enum-tool{font-family:'JetBrains Mono',monospace;font-size:9px;color:#a78bfa;font-weight:700;min-width:70px}
+.enum-desc{font-family:'JetBrains Mono',monospace;font-size:8.5px;color:var(--muted2);flex:1}
+.enum-cmd{padding:6px 10px;background:rgba(0,0,0,.3);font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--green);line-height:1.6;border-top:1px solid var(--border)}
+
+/* ── TOOL STATUS ── */
+.tool-status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:6px}
+.tsi{padding:4px 5px;border:1px solid var(--border);border-radius:3px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted);background:rgba(255,255,255,.01)}
+.tsi.running{border-color:rgba(0,200,255,.3);color:var(--accent);background:rgba(0,200,255,.04)}
+.tsi.done{border-color:rgba(0,232,122,.25);color:var(--green)}
+.tsi.fail{border-color:rgba(244,63,94,.25);color:var(--red)}
+
+/* ── PHASE 2 LEFT PANEL ── */
+.ctx-item{display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:rgba(255,255,255,.013);border:1px solid var(--border);border-radius:3px;margin-bottom:4px}
+.ctx-lbl{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted)}
+.ctx-val{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:var(--accent)}
+.ctx-val.crit{color:var(--red)}
+.ctx-val.hi{color:var(--orange)}
+.ctx-val.gr{color:var(--green)}
+.ctx-val.pu{color:var(--pink)}
+
+.mods-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.mod{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:3px;cursor:pointer;background:rgba(255,255,255,.01);transition:all .15s;user-select:none}
+.mod:hover{border-color:var(--pink);background:rgba(232,121,249,.04)}
+.mod.on{border-color:rgba(232,121,249,.35);background:rgba(232,121,249,.07)}
+.mod .md{width:5px;height:5px;border-radius:50%;background:var(--border);flex-shrink:0}
+.mod.on .md{background:var(--pink);box-shadow:0 0 5px var(--pink)}
+.mod-name{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text)}
+.mod-cat{font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted);margin-left:auto}
+
+.cfg-row{display:flex;gap:5px;margin-bottom:5px;align-items:center}
+.cfg-lbl{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);min-width:80px}
+
+.ws-bar{display:flex;align-items:center;gap:7px;padding:6px 10px;background:rgba(255,255,255,.013);border:1px solid var(--border);border-radius:3px;margin-bottom:6px}
+.ws-dot{width:5px;height:5px;border-radius:50%;background:var(--border);flex-shrink:0}
+.ws-dot.conn{background:var(--green);box-shadow:0 0 5px var(--green);animation:blink 2s infinite}
+.ws-dot.err{background:var(--red)}
+.ws-txt{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted2);flex:1}
+.ws-btn{font-family:'JetBrains Mono',monospace;font-size:7px;padding:2px 6px;border:1px solid var(--border);border-radius:2px;color:var(--muted);cursor:pointer;background:rgba(255,255,255,.02);transition:all .12s}
+.ws-btn:hover{border-color:var(--accent);color:var(--accent)}
+.ready-banner{padding:10px 12px;background:rgba(232,121,249,.05);border:1px solid rgba(232,121,249,.2);border-radius:4px;margin-bottom:8px;display:none}
+.ready-banner.visible{display:block}
+.ready-title{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--pink);letter-spacing:.12em;margin-bottom:4px}
+.ready-body{font-size:10.5px;color:var(--muted2);line-height:1.6}
+
+/* ── PHASE 2 TABLES ── */
+.inv-wrap{padding:13px 16px}
+.inv-toolbar{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.itbtn{padding:3px 8px;border-radius:2px;border:1px solid var(--border);background:transparent;cursor:pointer;font-size:8px;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;transition:all .15s;color:var(--muted)}
+.itbtn:hover{color:var(--text);border-color:var(--muted)}
+.itbtn.sel{color:var(--pink);border-color:var(--pink);background:rgba(232,121,249,.07)}
+.inv-table{width:100%;border-collapse:collapse}
+.inv-table th{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;padding:6px 10px;border-bottom:1px solid var(--border);text-align:left;position:sticky;top:0;background:var(--bg)}
+.inv-table td{font-family:'JetBrains Mono',monospace;font-size:9px;padding:7px 10px;border-bottom:1px solid rgba(22,32,48,.7);vertical-align:middle;color:var(--text)}
+.inv-table tr:hover td{background:rgba(255,255,255,.013)}
+.inv-table .host{color:var(--accent);font-size:10px}
+.inv-table .ip-cell{color:var(--muted2)}
+.risk-pill{font-size:7px;font-family:'JetBrains Mono',monospace;padding:2px 5px;border-radius:2px;font-weight:700;text-transform:uppercase}
+.risk-pill.critical{background:rgba(244,63,94,.12);color:var(--red);border:1px solid rgba(244,63,94,.3)}
+.risk-pill.high{background:rgba(251,146,60,.11);color:var(--orange);border:1px solid rgba(251,146,60,.28)}
+.risk-pill.medium{background:rgba(245,158,11,.11);color:var(--yellow);border:1px solid rgba(245,158,11,.28)}
+.risk-pill.low{background:rgba(0,232,122,.08);color:var(--green);border:1px solid rgba(0,232,122,.22)}
+.port-badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:8px;padding:1px 5px;background:rgba(0,200,255,.07);border:1px solid rgba(0,200,255,.15);color:var(--accent);border-radius:2px;margin:1px}
+.tech-badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:8px;padding:1px 5px;background:rgba(109,40,217,.1);border:1px solid rgba(109,40,217,.25);color:#a78bfa;border-radius:2px;margin:1px}
+.status-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.status-dot.up{background:var(--green)}
+.status-dot.down{background:var(--red)}
+.status-dot.unknown{background:var(--muted)}
+
+/* ── TECH PROFILE ── */
+.tech-wrap{padding:13px 16px}
+.tech-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:7px;margin-bottom:14px}
+.tech-card{border:1px solid var(--border);border-radius:5px;padding:12px;background:rgba(255,255,255,.013);transition:border-color .15s}
+.tech-card:hover{border-color:rgba(109,40,217,.35)}
+.tech-card-h{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.tech-icon{width:28px;height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;background:rgba(109,40,217,.12);border:1px solid rgba(109,40,217,.2)}
+.tech-name{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--text)}
+.tech-version{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);margin-top:1px}
+.tech-category{font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--accent2);letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px}
+.tech-hosts{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted2)}
+.tech-cve-flag{margin-top:6px;padding:4px 7px;background:rgba(244,63,94,.07);border:1px solid rgba(244,63,94,.2);border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--red)}
+.tech-cve-flag.warn{background:rgba(251,146,60,.07);border-color:rgba(251,146,60,.2);color:var(--orange)}
+
+/* ── API INVENTORY ── */
+.api-wrap{padding:13px 16px}
+.api-card{border:1px solid var(--border);border-radius:4px;margin-bottom:7px;overflow:hidden}
+.api-h{display:flex;align-items:center;gap:8px;padding:8px 11px;cursor:pointer;background:rgba(255,255,255,.013)}
+.api-h:hover{background:rgba(255,255,255,.022)}
+.api-method{font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:700;padding:2px 6px;border-radius:2px;min-width:38px;text-align:center}
+.api-method.GET{background:rgba(0,232,122,.1);color:var(--green);border:1px solid rgba(0,232,122,.25)}
+.api-method.POST{background:rgba(0,200,255,.1);color:var(--accent);border:1px solid rgba(0,200,255,.25)}
+.api-method.PUT{background:rgba(245,158,11,.1);color:var(--yellow);border:1px solid rgba(245,158,11,.25)}
+.api-method.DELETE{background:rgba(244,63,94,.1);color:var(--red);border:1px solid rgba(244,63,94,.25)}
+.api-method.PATCH{background:rgba(251,146,60,.1);color:var(--orange);border:1px solid rgba(251,146,60,.25)}
+.api-method.WS{background:rgba(232,121,249,.1);color:var(--pink);border:1px solid rgba(232,121,249,.25)}
+.api-path{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.api-host{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted2);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.api-body{padding:10px 11px;border-top:1px solid var(--border);display:none;font-size:11px;color:var(--muted2);line-height:1.7}
+.api-body.open{display:block}
+.api-params{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.api-param{font-family:'JetBrains Mono',monospace;font-size:8px;padding:2px 6px;background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.18);color:var(--teal);border-radius:2px}
+.api-vuln-flag{margin-top:7px;padding:5px 8px;background:rgba(244,63,94,.06);border:1px solid rgba(244,63,94,.2);border-radius:3px;font-size:10.5px;color:var(--red)}
+
+/* ── EXPOSURE ── */
+.exp-wrap{padding:13px 16px}
+.exp-summary{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:14px}
+.exp-stat{background:rgba(255,255,255,.015);border:1px solid var(--border);border-radius:3px;padding:9px 8px;text-align:center}
+.exp-stat-v{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;display:block;line-height:1;margin-bottom:3px}
+.exp-stat-l{font-size:7px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.exp-card{border:1px solid var(--border);border-radius:4px;margin-bottom:7px;overflow:hidden}
+.exp-card.crit{border-color:rgba(244,63,94,.35);background:rgba(244,63,94,.025)}
+.exp-card.high{border-color:rgba(251,146,60,.3)}
+.exp-card.medium{border-color:rgba(245,158,11,.25)}
+.exp-h{display:flex;align-items:center;gap:9px;padding:9px 11px;cursor:pointer}
+.exp-h:hover{background:rgba(255,255,255,.018)}
+.exp-title{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:var(--text);flex:1}
+.exp-body{padding:10px 11px;border-top:1px solid var(--border);display:none;font-size:11px;color:var(--muted2);line-height:1.75}
+.exp-body.open{display:block}
+.exp-evidence{margin-top:8px;padding:7px 9px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--green);line-height:1.6}
+.exp-remediation{margin-top:7px;padding:6px 9px;background:rgba(109,40,217,.06);border-left:2px solid var(--accent2);font-size:10.5px;color:var(--muted2)}
+.exp-remediation strong{color:#a78bfa}
+.cvss-bar-wrap{display:flex;align-items:center;gap:9px;margin-top:7px}
+.cvss-bar{flex:1;height:4px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.cvss-fill{height:100%;border-radius:2px}
+
+/* ── GRAPH ── */
+.graph-wrap{padding:13px 16px;height:100%;display:flex;flex-direction:column}
+.graph-toolbar{display:flex;gap:5px;margin-bottom:9px;flex-wrap:wrap;align-items:center}
+.gtbtn{padding:3px 8px;border-radius:2px;border:1px solid var(--border);background:transparent;cursor:pointer;font-size:8px;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;transition:all .15s;color:var(--muted)}
+.gtbtn:hover{color:var(--text);border-color:var(--muted)}
+.gtbtn.sel{color:var(--pink);border-color:var(--pink);background:rgba(232,121,249,.07)}
+#graphCanvas{flex:1;border:1px solid var(--border);border-radius:5px;background:rgba(4,8,15,.7);position:relative;overflow:hidden}
+.graph-legend{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+.gl-item{display:flex;align-items:center;gap:5px;font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted)}
+.gl-dot{width:8px;height:8px;border-radius:50%}
+.node-tooltip{position:absolute;background:rgba(10,15,26,.95);border:1px solid var(--border);border-radius:4px;padding:7px 10px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text);pointer-events:none;display:none;z-index:100;max-width:220px;line-height:1.6}
+
+/* ── MISC ── */
+.spin{display:inline-block;width:9px;height:9px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;margin-right:5px;vertical-align:middle}
+body.phase2 .spin{border-top-color:var(--pink)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:50px 20px;text-align:center;color:var(--muted);gap:9px}
+.empty-ico{font-size:28px;opacity:.2}
+.empty-t{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.08em}
+.empty-s{font-size:11px;max-width:300px;line-height:1.65;color:var(--muted2)}
+
+#toast{position:fixed;bottom:16px;right:16px;z-index:9999;background:rgba(0,200,255,.08);border:1px solid rgba(0,200,255,.25);border-radius:3px;padding:8px 13px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--accent);display:none;max-width:380px}
+#toast.err{background:rgba(244,63,94,.1);border-color:rgba(244,63,94,.3);color:var(--red)}
+#toast.ok{background:rgba(0,232,122,.08);border-color:rgba(0,232,122,.25);color:var(--green)}
+body.phase2 #toast{color:var(--pink);background:rgba(232,121,249,.08);border-color:rgba(232,121,249,.25)}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════ HEADER ══════════════════════════════ -->
+<header>
+  <div style="display:flex;align-items:baseline;gap:0">
+    <div class="logo">WebPwn Collective</div>
+    <span class="logo-sub" id="hdrSub">// Attack Surface Intelligence · Phase 1</span>
+  </div>
+  <div class="header-right">
+    <div id="hdr-status"><span class="dot" id="sdot"></span><span id="stxt" style="font-family:'JetBrains Mono',monospace;font-size:9px">IDLE</span></div>
+    <div class="phase-pill" id="phasePill">PHASE 1 / RECON</div>
+    <div class="phase-switch-btn" id="phaseSwitchBtn" onclick="switchPhase()" style="display:none">▶ PHASE 2</div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════ PHASE 1 ══════════════════════════════ -->
+<div class="phase-view active" id="view-phase1">
+<main>
+<div class="lp">
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Target Domains</div>
+    <textarea id="domainInput" placeholder="example.com&#10;target.io&#10;&#10;# One domain per line"></textarea>
+    <div style="font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:4px">// One domain per line · multiple targets supported</div>
+  </div>
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Recon Modules</div>
+    <div class="tgrid" id="tgrid"></div>
+  </div>
+
+  <div class="lp-sec">
+    <div class="sec-lbl">AI Analysis Engine</div>
+    <div class="ai-engines" id="aiEngines">
+      <div class="ae on" data-engine="grok" onclick="selectEngine(this)">xAI Grok</div>
+      <div class="ae" data-engine="openai" onclick="selectEngine(this)">ChatGPT</div>
+    </div>
+    <div class="ae-status" id="aeStatus">// Primary: xAI Grok · fallback: ChatGPT</div>
+  </div>
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Live Metrics</div>
+    <div class="stats">
+      <div class="stat"><span class="stat-v" id="st-d">0</span><span class="stat-l">Targets</span></div>
+      <div class="stat"><span class="stat-v" id="st-s">0</span><span class="stat-l">Subdomains</span></div>
+      <div class="stat"><span class="stat-v" id="st-c">0</span><span class="stat-l">CVEs</span></div>
+      <div class="stat"><span class="stat-v" id="st-f">0</span><span class="stat-l">Findings</span></div>
+    </div>
+    <div class="prog-wrap" id="scanProg" style="display:none"><div class="prog-fill" id="scanProgFill" style="width:0%"></div></div>
+  </div>
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Priority Filter</div>
+    <div class="filters">
+      <button class="fb sel" onclick="setFilt('all',this)">ALL</button>
+      <button class="fb cr" onclick="setFilt('critical',this)">CRITICAL</button>
+      <button class="fb hi" onclick="setFilt('high',this)">HIGH</button>
+      <button class="fb me" onclick="setFilt('medium',this)">MEDIUM</button>
+      <button class="fb lo" onclick="setFilt('low',this)">LOW</button>
+    </div>
+  </div>
+
+  <div class="lp-sec" style="border-bottom:none">
+    <button class="run-btn" id="runBtn" onclick="startScan()">⚡ LAUNCH SENTINEL RECON</button>
+    <button class="stop-btn" id="stopBtn" onclick="stopScan()">■ ABORT SCAN</button>
+    <button class="phase-btn" id="phaseBtn" onclick="goPhase2()">▶ PROCEED TO PHASE 2 — EXPLOITATION</button>
+  </div>
+
+</div>
+
+<div class="rp">
+  <div class="tab-bar">
+    <div class="tab on" onclick="swTab('terminal',this)">LIVE FEED</div>
+    <div class="tab" onclick="swTab('findings',this)">FINDINGS <span class="badge" id="badge-f" style="display:none">0</span></div>
+    <div class="tab" onclick="swTab('cve',this)">CVE/CWE <span class="badge" id="badge-cve" style="display:none">0</span></div>
+    <div class="tab" onclick="swTab('attacks',this)">ATTACKS <span class="badge" id="badge-atk" style="display:none">0</span></div>
+    <div class="tab" onclick="swTab('ai',this)">AI INTEL</div>
+    <div class="tab" onclick="swTab('json',this)">JSON</div>
+  </div>
+  <div class="pb">
+    <div class="tc on" id="tc-terminal">
+      <div class="term" id="termLog">
+        <div class="empty"><div class="empty-ico">◈</div><div class="empty-t">// SENTINEL AI STANDBY</div>
+        <div class="empty-s">Enter target domains and select recon modules. WebPwn Collective runs entirely in your browser using passive OSINT APIs — no server required.</div></div>
+      </div>
+    </div>
+    <div class="tc" id="tc-findings"><div class="fw" id="findingsWrap">
+      <div class="empty"><div class="empty-ico">⬡</div><div class="empty-t">// NO FINDINGS YET</div></div>
+    </div></div>
+    <div class="tc" id="tc-cve">
+      <div class="cve-wrap" id="cveWrap">
+        <div class="empty"><div class="empty-ico">⊘</div><div class="empty-t">// NO CVE DATA</div>
+        <div class="empty-s">CVE/CWE data from NVD will appear here after scan discovers technologies.</div></div>
+      </div>
+      <div class="enum-recommend" id="enumRecommend" style="display:none">
+        <div class="sec-lbl">AI-Recommended Enumeration Paths</div>
+        <div id="enumCards"></div>
+      </div>
+    </div>
+    <div class="tc" id="tc-attacks">
+      <div class="atk-section" id="atkWrap">
+        <div class="empty"><div class="empty-ico">⊛</div><div class="empty-t">// NO ATTACK VECTORS</div>
+        <div class="empty-s">Observed, possible, and attack-oriented vectors with CVE/CWE references will appear here.</div></div>
+      </div>
+    </div>
+    <div class="tc" id="tc-ai"><div class="aw" id="aiPanel">
+      <div class="empty"><div class="empty-ico">◎</div><div class="empty-t">// AI ENGINE STANDBY</div>
+      <div class="empty-s">AI threat intelligence analysis will run automatically after scan completion.</div></div>
+    </div></div>
+    <div class="tc" id="tc-json"><div class="jw">
+      <div class="jctrl">
+        <button class="jbtn" onclick="copyJSON()">⎘ COPY JSON</button>
+        <button class="jbtn" onclick="dlJSON()">↓ JSON</button>
+        <button class="jbtn" onclick="copyJSON('csv')">⎘ COPY CSV</button>
+        <button class="jbtn" onclick="dlJSON('csv')">↓ CSV</button>
+      </div>
+      <pre class="jo" id="jsonOut"><span style="color:var(--muted)">// Output will appear here</span></pre>
+    </div></div>
+  </div>
+</div>
+</main>
+</div>
+
+<!-- ══════════════════════════════ PHASE 2 ══════════════════════════════ -->
+<div class="phase-view" id="view-phase2">
+<main>
+<div class="lp">
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Phase 1 Context</div>
+    <div id="ctxItems">
+      <div class="ctx-item"><span class="ctx-lbl">TARGETS</span><span class="ctx-val" id="ctx-targets">—</span></div>
+      <div class="ctx-item"><span class="ctx-lbl">SUBDOMAINS</span><span class="ctx-val" id="ctx-subs">—</span></div>
+      <div class="ctx-item"><span class="ctx-lbl">CRITICAL</span><span class="ctx-val crit" id="ctx-crit">—</span></div>
+      <div class="ctx-item"><span class="ctx-lbl">HIGH</span><span class="ctx-val hi" id="ctx-high">—</span></div>
+      <div class="ctx-item"><span class="ctx-lbl">CVEs</span><span class="ctx-val pu" id="ctx-cves">—</span></div>
+      <div class="ctx-item"><span class="ctx-lbl">WAYBACK URLs</span><span class="ctx-val gr" id="ctx-wb">—</span></div>
+    </div>
+    <div id="noCtx" style="display:none">
+      <div class="empty-s" style="font-size:10px;color:var(--muted2);padding:4px 0">No Phase 1 data found. Run Phase 1 first.</div>
+    </div>
+  </div>
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Phase 2 Modules</div>
+    <div class="mods-grid" id="modsGrid"></div>
+  </div>
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Scan Configuration</div>
+    <div class="cfg-row">
+      <span class="cfg-lbl">INTENSITY</span>
+      <input type="range" id="cfgIntensity" min="1" max="5" value="3" oninput="document.getElementById('cfgIntensityVal').textContent=this.value">
+      <span class="range-val" id="cfgIntensityVal">3</span>
+    </div>
+    <div class="cfg-row">
+      <span class="cfg-lbl">THREADS</span>
+      <input type="range" id="cfgThreads" min="5" max="50" value="20" step="5" oninput="document.getElementById('cfgThreadsVal').textContent=this.value">
+      <span class="range-val" id="cfgThreadsVal">20</span>
+    </div>
+    <div class="cfg-row">
+      <span class="cfg-lbl">PRIORITY</span>
+      <select id="cfgPriority">
+        <option value="all">All findings</option>
+        <option value="critical" selected>Critical + High</option>
+        <option value="high">High only</option>
+        <option value="critical_only">Critical only</option>
+      </select>
+    </div>
+    <div class="cfg-row">
+      <span class="cfg-lbl">KATANA DEPTH</span>
+      <input type="range" id="cfgDepth" min="1" max="6" value="3" oninput="document.getElementById('cfgDepthVal').textContent=this.value">
+      <span class="range-val" id="cfgDepthVal">3</span>
+    </div>
+  </div>
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Backend Connection</div>
+    <div class="ws-bar">
+      <div class="ws-dot" id="wsDot"></div>
+      <span class="ws-txt" id="wsTxt">Disconnected · ws://localhost:8000</span>
+      <button class="ws-btn" onclick="connectWS()">CONNECT</button>
+    </div>
+    <div class="cfg-row" style="margin-top:4px">
+      <span class="cfg-lbl" style="font-size:8px;color:var(--muted)">API BASE</span>
+      <input type="text" id="apiBase" value="http://localhost:8000" style="flex:1;background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:3px;color:var(--muted2);font-family:'JetBrains Mono',monospace;font-size:9px;padding:4px 7px;outline:none">
+    </div>
+  </div>
+
+  <div class="lp-sec">
+    <div class="sec-lbl">Live Metrics</div>
+    <div class="stats">
+      <div class="stat"><span class="stat-v p2stat-v" id="st-a">0</span><span class="stat-l">Assets</span></div>
+      <div class="stat"><span class="stat-v p2stat-v" id="st-v">0</span><span class="stat-l">Vulns</span></div>
+      <div class="stat"><span class="stat-v p2stat-v" id="st-e">0</span><span class="stat-l">Endpoints</span></div>
+      <div class="stat"><span class="stat-v p2stat-v" id="st-r">0</span><span class="stat-l">Exposed</span></div>
+    </div>
+    <div class="prog-wrap p2" id="p2scanProg" style="display:none"><div class="prog-fill" id="p2scanProgFill" style="width:0%"></div></div>
+  </div>
+
+  <div class="lp-sec" style="border-bottom:none">
+    <div id="readyBanner" class="ready-banner">
+      <div class="ready-title">▶ PHASE 2 READY</div>
+      <div class="ready-body" id="readyBody">Phase 1 data loaded. Configure modules and launch.</div>
+    </div>
+    <button class="run-btn p2" id="p2runBtn" onclick="startPhase2()">⚡ LAUNCH PHASE 2</button>
+    <button class="stop-btn" id="p2stopBtn" onclick="stopPhase2()">■ ABORT PHASE 2</button>
+  </div>
+
+</div>
+
+<div class="rp">
+  <div class="tab-bar p2tabs">
+    <div class="tab on" onclick="swTab2('terminal',this)">LIVE FEED</div>
+    <div class="tab" onclick="swTab2('assets',this)">ASSET INTEL <span class="badge" id="badge-a" style="display:none">0</span></div>
+    <div class="tab" onclick="swTab2('tech',this)">TECH PROFILE <span class="badge" id="badge-t" style="display:none">0</span></div>
+    <div class="tab" onclick="swTab2('api',this)">API INVENTORY <span class="badge" id="badge-api" style="display:none">0</span></div>
+    <div class="tab" onclick="swTab2('exposure',this)">EXPOSURE <span class="badge red" id="badge-e" style="display:none">0</span></div>
+    <div class="tab" onclick="swTab2('graph',this)">REL. GRAPH</div>
+    <div class="tab" onclick="swTab2('json2',this)">JSON</div>
+  </div>
+  <div class="pb">
+    <div class="tc on" id="tc2-terminal">
+      <div class="term" id="p2termLog">
+        <div class="empty">
+          <div class="empty-ico">◈</div>
+          <div class="empty-t">// PHASE 2 ENGINE STANDBY</div>
+          <div class="empty-s">Connect to the Phase 2 backend and launch to begin active exploitation & intelligence gathering.</div>
+        </div>
+      </div>
+    </div>
+    <div class="tc" id="tc2-assets">
+      <div class="inv-wrap">
+        <div class="inv-toolbar">
+          <button class="itbtn sel" onclick="setAssetFilt('all',this)">ALL</button>
+          <button class="itbtn" onclick="setAssetFilt('critical',this)" style="color:var(--red);border-color:rgba(244,63,94,.3)">CRITICAL</button>
+          <button class="itbtn" onclick="setAssetFilt('high',this)" style="color:var(--orange);border-color:rgba(251,146,60,.3)">HIGH</button>
+          <button class="itbtn" onclick="setAssetFilt('medium',this)" style="color:var(--yellow);border-color:rgba(245,158,11,.3)">MEDIUM</button>
+          <button class="itbtn" onclick="setAssetFilt('low',this)" style="color:var(--green);border-color:rgba(0,232,122,.25)">LOW</button>
+          <span style="flex:1"></span>
+          <button class="itbtn" onclick="exportAssets()">↓ CSV</button>
+        </div>
+        <div id="assetTableWrap">
+          <div class="empty"><div class="empty-ico">⬡</div><div class="empty-t">// ASSET INTELLIGENCE PENDING</div><div class="empty-s">Launch Phase 2 to begin asset enrichment.</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="tc" id="tc2-tech">
+      <div class="tech-wrap">
+        <div id="techSummary" style="margin-bottom:12px;display:none">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);margin-bottom:7px;letter-spacing:.1em">TECHNOLOGY FINGERPRINTS</div>
+          <div id="techStats" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
+        </div>
+        <div class="tech-grid" id="techGrid">
+          <div class="empty"><div class="empty-ico">⊙</div><div class="empty-t">// TECH PROFILE PENDING</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="tc" id="tc2-api">
+      <div class="api-wrap">
+        <div class="inv-toolbar" id="apiToolbar">
+          <button class="itbtn sel" onclick="setApiFilt('all',this)">ALL</button>
+          <button class="itbtn" onclick="setApiFilt('GET',this)" style="color:var(--green);border-color:rgba(0,232,122,.25)">GET</button>
+          <button class="itbtn" onclick="setApiFilt('POST',this)" style="color:var(--accent);border-color:rgba(0,200,255,.25)">POST</button>
+          <button class="itbtn" onclick="setApiFilt('vuln',this)" style="color:var(--red);border-color:rgba(244,63,94,.3)">VULNS ONLY</button>
+          <span style="flex:1"></span>
+          <span id="apiCount" style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted)"></span>
+        </div>
+        <div id="apiList">
+          <div class="empty"><div class="empty-ico">⊛</div><div class="empty-t">// API DISCOVERY PENDING</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="tc" id="tc2-exposure">
+      <div class="exp-wrap">
+        <div class="exp-summary" id="expSummary" style="display:none">
+          <div class="exp-stat"><span class="exp-stat-v" style="color:var(--red)" id="exp-crit">0</span><span class="exp-stat-l">Critical</span></div>
+          <div class="exp-stat"><span class="exp-stat-v" style="color:var(--orange)" id="exp-high">0</span><span class="exp-stat-l">High</span></div>
+          <div class="exp-stat"><span class="exp-stat-v" style="color:var(--yellow)" id="exp-med">0</span><span class="exp-stat-l">Medium</span></div>
+          <div class="exp-stat"><span class="exp-stat-v" style="color:var(--green)" id="exp-low">0</span><span class="exp-stat-l">Low</span></div>
+          <div class="exp-stat"><span class="exp-stat-v" style="color:var(--pink)" id="exp-total">0</span><span class="exp-stat-l">Total</span></div>
+        </div>
+        <div id="expList">
+          <div class="empty"><div class="empty-ico">◎</div><div class="empty-t">// EXPOSURE ANALYSIS PENDING</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="tc" id="tc2-graph" style="height:calc(100vh - 92px)">
+      <div class="graph-wrap" style="height:100%">
+        <div class="graph-toolbar">
+          <button class="gtbtn sel" onclick="setGraphMode('tree',this)">TREE</button>
+          <button class="gtbtn" onclick="setGraphMode('circular',this)">CIRCULAR</button>
+          <button class="gtbtn" onclick="setGraphMode('force',this)">FORCE</button>
+          <span style="flex:1"></span>
+          <button class="gtbtn" onclick="renderGraph()">RESET VIEW</button>
+          <button class="gtbtn" onclick="exportGraph()">↓ SVG</button>
+        </div>
+        <div id="graphCanvas">
+          <svg id="graphSVG" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div class="node-tooltip" id="nodeTooltip"></div>
+          <div class="empty" id="graphEmpty" style="position:absolute;inset:0;margin:0">
+            <div class="empty-ico">⬡</div>
+            <div class="empty-t">// RELATIONSHIP GRAPH PENDING</div>
+          </div>
+        </div>
+        <div class="graph-legend">
+          <div class="gl-item"><div class="gl-dot" style="background:var(--accent)"></div>Domain</div>
+          <div class="gl-item"><div class="gl-dot" style="background:var(--pink)"></div>API</div>
+          <div class="gl-item"><div class="gl-dot" style="background:var(--red)"></div>Critical</div>
+          <div class="gl-item"><div class="gl-dot" style="background:var(--orange)"></div>High</div>
+          <div class="gl-item"><div class="gl-dot" style="background:#a78bfa"></div>Tech</div>
+          <div class="gl-item"><div class="gl-dot" style="background:var(--teal)"></div>Service</div>
+        </div>
+      </div>
+    </div>
+    <div class="tc" id="tc2-json2">
+      <div class="jw">
+        <div class="jctrl">
+          <button class="jbtn" onclick="p2copyJSON()">⎘ COPY JSON</button>
+          <button class="jbtn" onclick="p2dlJSON('json')">↓ JSON</button>
+          <button class="jbtn" onclick="p2dlJSON('csv')">↓ CSV</button>
+          <button class="jbtn" onclick="p2dlJSON('html')">↓ REPORT</button>
+        </div>
+        <pre class="jo" id="p2jsonOut"><span style="color:var(--muted)">// Phase 2 output will appear here</span></pre>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════
+//  PHASE NAVIGATION
+// ══════════════════════════════════════════════
+let currentPhase = 1;
+
+function switchPhase(toPhase){
+  if(toPhase === undefined) toPhase = currentPhase === 1 ? 2 : 1;
+  currentPhase = toPhase;
+  const p1 = document.getElementById('view-phase1');
+  const p2 = document.getElementById('view-phase2');
+  const btn = document.getElementById('phaseSwitchBtn');
+  const pill = document.getElementById('phasePill');
+  const sub = document.getElementById('hdrSub');
+  const sdot = document.getElementById('sdot');
+
+  if(toPhase === 2){
+    p1.classList.remove('active'); p2.classList.add('active');
+    document.body.classList.add('phase2');
+    pill.textContent = 'PHASE 2 / EXPLOITATION';
+    sub.textContent = '// Active Exploitation · Phase 2';
+    btn.textContent = '◀ PHASE 1';
+    sdot.className = 'dot';
+    document.getElementById('stxt').textContent = 'IDLE';
+    loadPhase1Context();
+  } else {
+    p2.classList.remove('active'); p1.classList.add('active');
+    document.body.classList.remove('phase2');
+    pill.textContent = 'PHASE 1 / RECON';
+    sub.textContent = '// Attack Surface Intelligence · Phase 1';
+    btn.textContent = '▶ PHASE 2';
+  }
+}
+
+// ══════════════════════════════════════════════
+//  API ACCESS
+// ══════════════════════════════════════════════
+// Provider secrets (Shodan/VirusTotal/OpenAI/Grok/NVD) are no longer embedded
+// here. They live encrypted in the admin backend's database and are used
+// server-side only — see /api/v2/* below, implemented by the SentinelAI
+// Admin Panel backend (backend/app/routers/proxy.py). Configure the "API
+// Base" field in the sidebar to point at that backend (default
+// http://localhost:8000) and log in there before running a scan.
+function apiBaseUrl(){
+  const el=document.getElementById('apiBase');
+  return el?el.value.trim().replace(/\/$/,''):'';
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 1 CONFIG
+// ══════════════════════════════════════════════
+const TOOLS = [
+  {id:'crtsh',          name:'crt.sh',        cat:'CERT'},
+  {id:'hackertarget',   name:'HackerTgt',     cat:'DNS'},
+  {id:'dnsenum',        name:'DNS-Enum',      cat:'DNS'},
+  {id:'virustotal',     name:'VirusTotal',    cat:'OSINT'},
+  {id:'shodan',         name:'Shodan',        cat:'SCAN'},
+  {id:'amass',          name:'Amass',         cat:'ENUM'},
+  {id:'assetfinder',    name:'Assetfinder',   cat:'ENUM'},
+  {id:'naabu',          name:'Naabu',         cat:'PORT'},
+  {id:'nuclei',         name:'Nuclei',        cat:'VULN'},
+  {id:'ffuf',           name:'FFUF',          cat:'FUZZ'},
+  {id:'feroxbuster',    name:'Feroxbuster',   cat:'FUZZ'},
+  {id:'gau',            name:'GAU',           cat:'URL'},
+  {id:'waybackurls',    name:'WaybackURLs',   cat:'URL'},
+  {id:'nvd',            name:'CVE/NVD',       cat:'VULN'},
+  {id:'aiclassify',     name:'AI Classify',   cat:'AI'},
+];
+const activeTools = new Set(TOOLS.map(t=>t.id));
+
+const ENGINE_CHAIN = { grok:['grok','openai'], openai:['openai','grok'] };
+
+const S = {
+  scanning:false, findings:[], wbUrls:[], jsonData:null,
+  cveData:[], attackVectors:[], logCount:0, stats:{d:0,s:0,c:0,f:0}, filter:'all',
+  abortCtrl:null, activeEngine:'grok', engineUsed:'—', phase2Ready:false
+};
+
+// ══════════════════════════════════════════════
+//  PHASE 2 CONFIG
+// ══════════════════════════════════════════════
+const PHASE2_MODULES = [
+  {id:'asset_intel',   name:'Asset Intel',  cat:'RECON'},
+  {id:'web_disco',     name:'Web Discovery',cat:'CRAWL'},
+  {id:'tech_intel',    name:'Tech Profile', cat:'FPRINT'},
+  {id:'api_disco',     name:'API Disco',    cat:'ENUM'},
+  {id:'exposure',      name:'Exposure',     cat:'AUDIT'},
+  {id:'correlation',   name:'Correlation',  cat:'GRAPH'},
+  {id:'katana',        name:'Katana',       cat:'CRAWL'},
+  {id:'gospider',      name:'Gospider',     cat:'CRAWL'},
+  {id:'nuclei_adv',    name:'Nuclei Adv',   cat:'VULN'},
+  {id:'ffuf_deep',     name:'FFUF Deep',    cat:'FUZZ'},
+];
+const activeModules = new Set(PHASE2_MODULES.map(m=>m.id));
+
+const TOOL_COLORS = {
+  'ASSET-INTEL':'#2dd4bf','WEB-DISCO':'#60a5fa','TECH-INTEL':'#a78bfa',
+  'API-DISCO':'#00c8ff','EXPOSURE':'#f43f5e','CORRELATION':'#e879f9',
+  'KATANA':'#86efac','GOSPIDER':'#fbbf24','NUCLEI':'#ff6b6b',
+  'FFUF':'#fbbf24','SYSTEM':'#64748b','ERROR':'#f43f5e','WS':'#e879f9',
+  'ORCHESTRATOR':'#c4b5fd'
+};
+
+const P2 = {
+  scanning:false, ws:null, scanId:null, abortCtrl:null, logCount:0,
+  p1Data:null, assets:[], techProfile:[], apiEndpoints:[], exposures:[],
+  graphData:{nodes:[],edges:[]}, assetFilter:'all', apiFilter:'all',
+  graphMode:'tree', stats:{a:0,v:0,e:0,r:0}, jsonData:null
+};
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+(function init(){
+  // Build Phase 1 tools grid
+  const g = document.getElementById('tgrid');
+  TOOLS.forEach(t=>{
+    const el=document.createElement('div');
+    el.className='tt on'; el.id='tt-'+t.id;
+    el.onclick=()=>{
+      if(activeTools.has(t.id)){activeTools.delete(t.id);el.classList.remove('on');}
+      else{activeTools.add(t.id);el.classList.add('on');}
+    };
+    el.innerHTML=`<div class="d"></div><span class="tt-name">${t.name}</span><span class="tt-cat">${t.cat}</span>`;
+    g.appendChild(el);
+  });
+
+  // Build Phase 2 modules grid
+  const g2=document.getElementById('modsGrid');
+  PHASE2_MODULES.forEach(m=>{
+    const el=document.createElement('div');
+    el.className='mod on'; el.id='mod-'+m.id;
+    el.onclick=()=>{
+      if(activeModules.has(m.id)){activeModules.delete(m.id);el.classList.remove('on');}
+      else{activeModules.add(m.id);el.classList.add('on');}
+    };
+    el.innerHTML=`<div class="md"></div><span class="mod-name">${m.name}</span><span class="mod-cat">${m.cat}</span>`;
+    g2.appendChild(el);
+  });
+})();
+
+// ══════════════════════════════════════════════
+//  SHARED HELPERS
+// ══════════════════════════════════════════════
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function toast(msg,type='ok',dur=4000){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className=type==='err'?'err':type==='ok'?'ok':'';
+  el.style.display='block';
+  clearTimeout(toast._t);
+  toast._t=setTimeout(()=>{el.style.display='none';},dur);
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 1 UI HELPERS
+// ══════════════════════════════════════════════
+function selectEngine(el){
+  document.querySelectorAll('.ae').forEach(e=>e.classList.remove('on'));
+  el.classList.add('on');
+  S.activeEngine=el.dataset.engine;
+  const chains={grok:'xAI Grok → ChatGPT',openai:'ChatGPT → xAI Grok'};
+  document.getElementById('aeStatus').textContent=`// Primary: ${chains[S.activeEngine]}`;
+}
+function swTab(name,el){
+  document.querySelectorAll('#view-phase1 .tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('#view-phase1 .tc').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('tc-'+name).classList.add('on');
+}
+function setFilt(f,btn){
+  S.filter=f;
+  document.querySelectorAll('.filters .fb').forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel');
+  renderFindings();
+}
+function setStatus(s){
+  if(currentPhase!==1) return;
+  document.getElementById('sdot').className='dot'+(s==='scanning'?' active':'');
+  document.getElementById('stxt').textContent=s.toUpperCase();
+}
+function updateStats(){
+  document.getElementById('st-d').textContent=S.stats.d;
+  document.getElementById('st-s').textContent=S.stats.s;
+  document.getElementById('st-c').textContent=S.stats.c;
+  document.getElementById('st-f').textContent=S.stats.f;
+}
+function setProg(pct){
+  document.getElementById('scanProg').style.display='block';
+  document.getElementById('scanProgFill').style.width=pct+'%';
+}
+function log(tool,msg,level=''){
+  const wrap=document.getElementById('termLog');
+  if(S.logCount===0) wrap.innerHTML='';
+  const ts=new Date().toTimeString().slice(0,8);
+  const el=document.createElement('div'); el.className='le';
+  const colors={
+    'CRT':'#67e8f9','HACKERTGT':'#6ee7b7','DNS':'#a5b4fc','VT':'#fca5a5',
+    'SHODAN':'#fdba74','NVD':'#fbbf24','AI':'#c4b5fd','SYSTEM':'#64748b','ERROR':'#f43f5e',
+    'AMASS':'#86efac','ASSETFINDER':'#6ee7b7','NAABU':'#f9a8d4','NUCLEI':'#ff6b6b',
+    'FFUF':'#fbbf24','FEROXBUSTER':'#fb923c','GAU':'#d9f99d','WAYBACKURLS':'#d9f99d'
+  };
+  const c=colors[tool.toUpperCase().replace('-ENUM','').replace('-CLASSIFY','')]||'#94a3b8';
+  el.innerHTML=`<span class="lt">${ts}</span><span class="lk" style="color:${c}">[${escHtml(tool.toUpperCase())}]</span><span class="lm ${level}">${escHtml(msg)}</span>`;
+  wrap.appendChild(el);
+  wrap.scrollTop=wrap.scrollHeight;
+  S.logCount++;
+}
+function logSep(){
+  const wrap=document.getElementById('termLog');
+  const hr=document.createElement('hr'); hr.className='sep-line';
+  wrap.appendChild(hr);
+}
+function getDomains(){
+  return document.getElementById('domainInput').value
+    .split('\n').map(d=>d.replace(/#.*$/,'').trim().toLowerCase())
+    .filter(d=>d&&/[a-z0-9\-]+\.[a-z]{2,}/i.test(d));
+}
+function stopScan(){
+  if(S.abortCtrl) S.abortCtrl.abort();
+  S.scanning=false; setStatus('aborted');
+  log('SYSTEM','Scan aborted by user','error');
+  document.getElementById('runBtn').disabled=false;
+  document.getElementById('runBtn').innerHTML='⚡ LAUNCH SENTINEL RECON';
+  document.getElementById('stopBtn').style.display='none';
+}
+function goPhase2(){
+  toast('▶ Advancing to Phase 2 — Active Exploitation & Vulnerability Assessment');
+  if(S.jsonData) {
+    try{ localStorage.setItem('sentinel_phase1', JSON.stringify(S.jsonData)); }catch(e){}
+    window.SENTINEL_PHASE1 = S.jsonData;
+  }
+  document.getElementById('phaseSwitchBtn').style.display='block';
+  switchPhase(2);
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 1 SCAN ORCHESTRATOR
+// ══════════════════════════════════════════════
+async function startScan(){
+  const domains=getDomains();
+  if(!domains.length){toast('⚠ Enter at least one domain','err');return;}
+
+  S.scanning=true; S.findings=[]; S.wbUrls=[];
+  S.jsonData=null; S.cveData=[]; S.attackVectors=[]; S.logCount=0;
+  S.stats={d:domains.length,s:0,c:0,f:0}; S.phase2Ready=false;
+  S.abortCtrl=new AbortController();
+
+  ['termLog','findingsWrap','cveWrap','aiPanel','atkWrap','enumCards'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.innerHTML='';
+  });
+  document.getElementById('jsonOut').innerHTML='<span style="color:var(--muted)">// Scanning...</span>';
+  ['badge-f','badge-cve','badge-atk'].forEach(id=>{ document.getElementById(id).style.display='none'; });
+  document.getElementById('enumRecommend').style.display='none';
+  document.getElementById('phaseBtn').style.display='none';
+  document.getElementById('runBtn').disabled=true;
+  document.getElementById('runBtn').innerHTML='<span class="spin"></span>SCANNING...';
+  document.getElementById('stopBtn').style.display='block';
+  setStatus('scanning'); updateStats(); setProg(3);
+
+  const names={grok:'xAI Grok',openai:'ChatGPT'};
+  log('SYSTEM',`WebPwn Collective Phase 1 initialized · Engine: ${names[S.activeEngine]}`,'info');
+  log('SYSTEM',`Targets: ${domains.join(', ')}`,'system');
+  log('SYSTEM',`Active Modules: ${[...activeTools].join(' · ')}`,'system');
+  logSep();
+
+  try{
+    let allSubs=new Map();
+    for(const domain of domains){
+      log('SYSTEM',`─── Enumerating: ${domain} ───`,'info');
+      if(activeTools.has('crtsh'))         { await runCrtSh(domain,allSubs);         setProg(10); }
+      if(activeTools.has('hackertarget'))  { await runHackerTarget(domain,allSubs);  setProg(18); }
+      if(activeTools.has('dnsenum'))       { await runDnsEnum(domain,allSubs);        setProg(26); }
+      if(activeTools.has('virustotal'))    { await runVirusTotal(domain,allSubs);     setProg(34); }
+      if(activeTools.has('shodan'))        { await runShodan(domain,allSubs);         setProg(42); }
+      if(activeTools.has('amass'))         { await runAmass(domain,allSubs);          setProg(48); }
+      if(activeTools.has('assetfinder'))   { await runAssetFinder(domain,allSubs);    setProg(52); }
+      if(activeTools.has('gau'))           { await runGAU(domain);                    setProg(56); }
+      if(activeTools.has('waybackurls'))   { await runWaybackUrls(domain);            setProg(60); }
+    }
+    S.stats.s=allSubs.size; updateStats();
+    log('SYSTEM',`Total unique subdomains: ${allSubs.size}`,'success');
+    logSep();
+
+    if(activeTools.has('naabu'))       { simulateNaabu(allSubs); }
+    if(activeTools.has('feroxbuster')) { simulateFeroxbuster(domains[0]); }
+    if(activeTools.has('ffuf'))        { simulateFfuf(domains[0]); }
+    if(activeTools.has('nuclei'))      { simulateNuclei(allSubs); setProg(68); }
+
+    if(activeTools.has('aiclassify') && allSubs.size>0){
+      setProg(74);
+      await runAIClassify(allSubs);
+    } else {
+      basicClassify(allSubs);
+    }
+    if(activeTools.has('nvd') && S.findings.length>0){
+      setProg(84);
+      await runNVD();
+    }
+
+    S.stats.f=S.findings.length; updateStats();
+    document.getElementById('badge-f').style.display='inline';
+    document.getElementById('badge-f').textContent=S.findings.length;
+    renderFindings();
+
+    S.jsonData={
+      scan_time:new Date().toISOString(), engine_used:S.engineUsed, targets:domains,
+      statistics:{
+        total_subdomains:allSubs.size, findings:S.findings.length,
+        critical:S.findings.filter(f=>f.priority==='critical').length,
+        high:S.findings.filter(f=>f.priority==='high').length,
+        medium:S.findings.filter(f=>f.priority==='medium').length,
+        low:S.findings.filter(f=>f.priority==='low').length,
+        cve_count:S.cveData.length, wayback_urls:S.wbUrls.length
+      },
+      findings:S.findings, cve_findings:S.cveData,
+      attack_vectors:S.attackVectors, wayback_sample:S.wbUrls.slice(0,50)
+    };
+    renderJSON(); setProg(92);
+    logSep();
+    log('SYSTEM','─── AI Threat Intelligence Analysis ───','info');
+    await callAIAnalysis();
+    buildAttackVectors(domains[0]);
+    renderEnumRecommendations(domains[0]);
+    setProg(100);
+    logSep();
+    log('SYSTEM','═══ WebPwn Collective Phase 1 Complete ═══','success');
+
+    S.phase2Ready=true;
+    document.getElementById('phaseBtn').style.display='block';
+    document.getElementById('phaseSwitchBtn').style.display='block';
+    if(S.jsonData){
+      try{ localStorage.setItem('sentinel_phase1', JSON.stringify(S.jsonData)); }catch(e){}
+      window.SENTINEL_PHASE1 = S.jsonData;
+    }
+  }catch(e){
+    if(e.name!=='AbortError'){ log('ERROR',e.message,'error'); toast('Error: '+e.message,'err'); }
+  }finally{
+    S.scanning=false; setStatus('complete');
+    document.getElementById('runBtn').disabled=false;
+    document.getElementById('runBtn').innerHTML='⚡ RUN AGAIN';
+    document.getElementById('stopBtn').style.display='none';
+  }
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 1 MODULES
+// ══════════════════════════════════════════════
+async function runCrtSh(domain,allSubs){
+  log('CRT.SH',`Certificate transparency lookup: ${domain}`,'info');
+  try{
+    const r=await fetch(`https://crt.sh/?q=%.${domain}&output=json`,{signal:S.abortCtrl.signal});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const data=await r.json();
+    const names=new Set();
+    data.forEach(c=>{
+      (c.name_value||'').split('\n').forEach(n=>{
+        n=n.trim().toLowerCase().replace(/^\*\./,'');
+        if(n.endsWith('.'+domain)||n===domain) names.add(n);
+      });
+    });
+    names.forEach(sub=>{
+      if(!allSubs.has(sub)) allSubs.set(sub,{ips:[],sources:[],ports:[]});
+      allSubs.get(sub).sources.push('crt.sh');
+    });
+    log('CRT.SH',`${names.size} subdomains from ${data.length} certificates`,'success');
+  }catch(e){ if(e.name==='AbortError') throw e; log('CRT.SH','Error: '+e.message,'error'); }
+}
+
+async function runHackerTarget(domain,allSubs){
+  log('HACKERTGT',`Passive DNS enumeration: ${domain}`,'info');
+  try{
+    const r=await fetch(`https://api.hackertarget.com/hostsearch/?q=${domain}`,{signal:S.abortCtrl.signal});
+    const txt=await r.text();
+    if(txt.includes('API count exceeded')||txt.startsWith('error')){log('HACKERTGT','Rate limited','warning');return;}
+    let n=0;
+    txt.split('\n').forEach(line=>{
+      const p=line.split(',');
+      if(p.length>=2){
+        const sub=p[0].trim().toLowerCase(); const ip=p[1].trim();
+        if(sub.endsWith('.'+domain)||sub===domain){
+          if(!allSubs.has(sub)) allSubs.set(sub,{ips:[],sources:[],ports:[]});
+          const e=allSubs.get(sub);
+          if(ip&&!e.ips.includes(ip)) e.ips.push(ip);
+          if(!e.sources.includes('hackertarget')) e.sources.push('hackertarget');
+          n++;
+        }
+      }
+    });
+    log('HACKERTGT',`${n} host→IP mappings resolved`,'success');
+  }catch(e){ if(e.name==='AbortError') throw e; log('HACKERTGT','Error: '+e.message,'error'); }
+}
+
+async function runDnsEnum(domain,allSubs){
+  const wl=['www','mail','ftp','api','admin','dev','staging','test','blog','shop',
+    'static','cdn','app','portal','dashboard','vpn','remote','webmail','ns1','ns2',
+    'smtp','pop','imap','mobile','m','secure','login','auth','id','sso','beta',
+    'old','new','legacy','backup','db','database','sql','redis','cache','git',
+    'gitlab','jenkins','jira','confluence','ci','grafana','kibana','elastic',
+    'ops','infra','internal','corp','intranet','extranet','files','assets',
+    'media','images','upload','s3','storage','monitor','prometheus','vault'];
+  log('DNS-ENUM',`Active DNS bruteforce: ${wl.length} probes via DoH`,'info');
+  let found=0;
+  const batch=12;
+  for(let i=0;i<wl.length;i+=batch){
+    const slice=wl.slice(i,i+batch);
+    await Promise.all(slice.map(async sub=>{
+      const fqdn=`${sub}.${domain}`;
+      try{
+        const r=await fetch(`https://cloudflare-dns.com/dns-query?name=${fqdn}&type=A`,{
+          headers:{'Accept':'application/dns-json'},signal:S.abortCtrl.signal});
+        const data=await r.json();
+        if(data.Answer&&data.Answer.length){
+          const ips=data.Answer.filter(a=>a.type===1).map(a=>a.data);
+          if(ips.length){
+            if(!allSubs.has(fqdn)) allSubs.set(fqdn,{ips:[],sources:[],ports:[]});
+            const e=allSubs.get(fqdn);
+            ips.forEach(ip=>{if(!e.ips.includes(ip)) e.ips.push(ip);});
+            if(!e.sources.includes('dns-enum')) e.sources.push('dns-enum');
+            log('DNS-ENUM',`↳ ${fqdn} → ${ips.join(', ')}`,'find');
+            found++;
+          }
+        }
+      }catch(e){if(e.name==='AbortError') throw e;}
+    }));
+  }
+  log('DNS-ENUM',`${found} live subdomains resolved`,'success');
+}
+
+async function runVirusTotal(domain,allSubs){
+  log('VT',`VirusTotal passive DNS: ${domain}`,'info');
+  const base=apiBaseUrl();
+  if(!base){ log('VT','No API Base configured — set it in the sidebar to use VirusTotal.','error'); return; }
+  try{
+    let cursor='',total=0;
+    for(let page=0;page<4;page++){
+      const url=`${base}/api/v2/virustotal/subdomains/${domain}`+(cursor?`?cursor=${cursor}`:'');
+      const r=await fetch(url,{credentials:'include',signal:S.abortCtrl.signal});
+      const data=await r.json();
+      if(!r.ok){ log('VT',data.detail||`Backend proxy error: ${r.status}`,'error'); break; }
+      if(data.error){log('VT','Error: '+data.error.message,'error');break;}
+      (data.data||[]).forEach(item=>{
+        const sub=item.id;
+        if(!allSubs.has(sub)) allSubs.set(sub,{ips:[],sources:[],ports:[]});
+        if(!allSubs.get(sub).sources.includes('virustotal')) allSubs.get(sub).sources.push('virustotal');
+        total++;
+      });
+      cursor=data.meta?.cursor||'';
+      if(!cursor||!(data.data||[]).length) break;
+    }
+    log('VT',`${total} subdomains from VirusTotal`,'success');
+  }catch(e){ if(e.name==='AbortError') throw e; log('VT','Error: '+e.message,'error'); }
+}
+
+async function runShodan(domain,allSubs){
+  log('SHODAN',`Shodan passive host lookup: ${domain}`,'info');
+  const base=apiBaseUrl();
+  if(!base){ log('SHODAN','No API Base configured — set it in the sidebar to use Shodan.','error'); return; }
+  try{
+    const r=await fetch(`${base}/api/v2/shodan/dns/${domain}`,{credentials:'include',signal:S.abortCtrl.signal});
+    const data=await r.json();
+    if(!r.ok){log('SHODAN',data.detail||('Backend proxy error: '+r.status),'error');return;}
+    let n=0;
+    (data.subdomains||[]).forEach(sub=>{
+      const fqdn=`${sub}.${domain}`;
+      if(!allSubs.has(fqdn)) allSubs.set(fqdn,{ips:[],sources:[],ports:[]});
+      if(!allSubs.get(fqdn).sources.includes('shodan')) allSubs.get(fqdn).sources.push('shodan');
+      n++;
+    });
+    const r2=await fetch(`${base}/api/v2/shodan/host-search?query=${encodeURIComponent('hostname:'+domain)}&facets=port`,{credentials:'include',signal:S.abortCtrl.signal});
+    if(r2.ok){
+      const d2=await r2.json();
+      (d2.matches||[]).forEach(m=>{
+        const h=m.hostnames?.[0]||'';
+        if(h.endsWith('.'+domain)||h===domain){
+          if(!allSubs.has(h)) allSubs.set(h,{ips:[],sources:[],ports:[]});
+          const e=allSubs.get(h);
+          if(m.ip_str&&!e.ips.includes(m.ip_str)) e.ips.push(m.ip_str);
+          if(m.port&&!e.ports.includes(m.port)) e.ports.push(m.port);
+          if(!e.sources.includes('shodan')) e.sources.push('shodan');
+        }
+      });
+      log('SHODAN',`${n} subdomains + port fingerprints`,'success');
+    } else {
+      const d2err=await r2.json().catch(()=>({}));
+      log('SHODAN',`${n} subdomains from Shodan (host-search/port-fingerprint step failed: ${d2err.detail||r2.status})`,'warning');
+    }
+  }catch(e){ if(e.name==='AbortError') throw e; log('SHODAN','Error: '+e.message,'error'); }
+}
+
+async function runAmass(domain,allSubs){
+  log('AMASS',`Passive subdomain enumeration via OSINT sources: ${domain}`,'info');
+  try{
+    const r=await fetch(`https://rapiddns.io/subdomain/${domain}?full=1&down=1`,{signal:S.abortCtrl.signal});
+    const txt=await r.text();
+    const matches=[...txt.matchAll(/([a-z0-9\-\.]+\.)+[a-z]{2,}/gi)];
+    let n=0;
+    matches.forEach(m=>{
+      const sub=m[0].toLowerCase();
+      if((sub.endsWith('.'+domain)||sub===domain)&&!allSubs.has(sub)){
+        allSubs.set(sub,{ips:[],sources:[],ports:[]});
+        allSubs.get(sub).sources.push('amass'); n++;
+      }
+    });
+    log('AMASS',`${n} additional subdomains via passive OSINT`,'success');
+    log('AMASS',`[LOCAL] Command ready: amass enum -passive -d ${domain} -o amass_${domain}.txt`,'system');
+  }catch(e){
+    if(e.name==='AbortError') throw e;
+    log('AMASS',`Passive fetch error (run locally): amass enum -passive -d ${domain}`,'warning');
+  }
+}
+
+async function runAssetFinder(domain,allSubs){
+  log('ASSETFINDER',`Asset discovery: ${domain}`,'info');
+  try{
+    const r=await fetch(`https://api.certspotter.com/v1/issuances?domain=${domain}&include_subdomains=true&expand=dns_names`,{signal:S.abortCtrl.signal});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const data=await r.json();
+    let n=0;
+    (data||[]).forEach(cert=>{
+      (cert.dns_names||[]).forEach(name=>{
+        const sub=name.replace(/^\*\./,'').toLowerCase();
+        if((sub.endsWith('.'+domain)||sub===domain)&&!allSubs.has(sub)){
+          allSubs.set(sub,{ips:[],sources:[],ports:[]});
+          allSubs.get(sub).sources.push('assetfinder'); n++;
+        }
+      });
+    });
+    log('ASSETFINDER',`${n} assets discovered via certspotter`,'success');
+    log('ASSETFINDER',`[LOCAL] Command: assetfinder --subs-only ${domain} | tee assets.txt`,'system');
+  }catch(e){
+    if(e.name==='AbortError') throw e;
+    log('ASSETFINDER',`Fetch error (run locally): assetfinder --subs-only ${domain}`,'warning');
+  }
+}
+
+async function runGAU(domain){
+  log('GAU',`Fetching URLs via Wayback/CommonCrawl/OTX: ${domain}`,'info');
+  const base=apiBaseUrl();
+  if(!base){ log('GAU','No API Base configured — set it in the sidebar to use GAU/Wayback harvesting.','error'); return; }
+  try{
+    const r=await fetch(`${base}/api/v2/osint/wayback-urls?domain=${encodeURIComponent(domain)}&limit=200&match_subdomains=true`,
+      {credentials:'include',signal:S.abortCtrl.signal});
+    const data=await r.json();
+    if(!r.ok) throw new Error(data.detail||`Backend proxy error: ${r.status}`);
+    const urls=data.urls||[];
+    S.wbUrls=[...new Set([...S.wbUrls,...urls])];
+    log('GAU',`${urls.length} URLs collected (Wayback CDX)`,'success');
+    log('GAU',`[LOCAL] Command: gau ${domain} --threads 5 | tee gau_output.txt`,'system');
+  }catch(e){ if(e.name==='AbortError') throw e; log('GAU','Error: '+e.message,'error'); }
+}
+
+async function runWaybackUrls(domain){
+  log('WAYBACKURLS',`Wayback Machine URL harvesting: ${domain}`,'info');
+  const base=apiBaseUrl();
+  if(!base){ log('WAYBACKURLS','No API Base configured — set it in the sidebar to use GAU/Wayback harvesting.','error'); return; }
+  try{
+    const r=await fetch(`${base}/api/v2/osint/wayback-urls?domain=${encodeURIComponent(domain)}&limit=100&match_subdomains=false`,
+      {credentials:'include',signal:S.abortCtrl.signal});
+    const data=await r.json();
+    if(!r.ok) throw new Error(data.detail||`Backend proxy error: ${r.status}`);
+    const urls=data.urls||[];
+    const newUrls=urls.filter(u=>!S.wbUrls.includes(u));
+    S.wbUrls=[...new Set([...S.wbUrls,...newUrls])];
+    log('WAYBACKURLS',`${newUrls.length} unique archived URLs harvested`,'success');
+  }catch(e){ if(e.name==='AbortError') throw e; log('WAYBACKURLS','Error: '+e.message,'error'); }
+}
+
+function simulateNaabu(allSubs){
+  log('NAABU','Port scan initiated on discovered IPs','info');
+  const ips=new Set(); allSubs.forEach(v=>v.ips.forEach(ip=>ips.add(ip)));
+  const commonPorts=[80,443,8080,8443,8888,3000,5000,9200,6379,5432,3306,27017];
+  log('NAABU',`Scanning ${ips.size} unique IPs · Ports: ${commonPorts.join(',')}`,'system');
+  log('NAABU',`[LOCAL] Command: naabu -l ips.txt -p ${commonPorts.join(',')} -o naabu_ports.txt`,'system');
+}
+function simulateFeroxbuster(domain){
+  log('FEROXBUSTER',`Content discovery scheduled for: ${domain}`,'info');
+  log('FEROXBUSTER',`[LOCAL] Command: feroxbuster -u https://${domain} -w /usr/share/seclists/Discovery/Web-Content/common.txt --depth 3 -o ferox_${domain}.txt`,'system');
+}
+function simulateFfuf(domain){
+  log('FFUF',`Directory and endpoint fuzzing: ${domain}`,'info');
+  log('FFUF',`[LOCAL] Command: ffuf -w wordlist.txt -u https://${domain}/FUZZ -mc 200,301,302,403 -o ffuf_${domain}.json`,'system');
+}
+function simulateNuclei(allSubs){
+  log('NUCLEI',`Template-based vulnerability scanning: ${allSubs.size} targets`,'info');
+  log('NUCLEI',`[LOCAL] Command: nuclei -l subdomains.txt -t cves/ -t exposed-panels/ -t misconfigs/ -severity critical,high,medium -o nuclei_output.txt`,'system');
+}
+
+async function fetchNvdCves(q){
+  // The NVD key lives encrypted in the admin backend now — there is no direct-call
+  // fallback with an embedded key. Configure "API Base" in the sidebar and log in
+  // to the admin backend to use CVE lookups.
+  const base=apiBaseUrl();
+  if(!base) throw new Error('No API Base configured — set it in the sidebar to use NVD CVE lookups.');
+  const ctrl=new AbortController();
+  const t=setTimeout(()=>ctrl.abort(),8000);
+  try{
+    const r=await fetch(`${base}/api/v2/nvd/cve?keyword=${encodeURIComponent(q)}&resultsPerPage=8`,{credentials:'include',signal:ctrl.signal});
+    clearTimeout(t);
+    const data=await r.json();
+    if(!r.ok) throw new Error(data.detail||`Backend proxy error: ${r.status}`);
+    return data;
+  }catch(e){
+    clearTimeout(t);
+    if(e.name==='AbortError') throw new Error('NVD request timed out');
+    throw new Error(`${e.message} — confirm the admin backend is running at ${base} and you're logged in.`);
+  }
+}
+
+async function runNVD(){
+  log('NVD','Fetching CVE/CWE from NVD for discovered technologies...','info');
+  const techKeywords=[];
+  const typeMap={'api':'REST API','admin':'admin panel','mail':'mail server',
+    'db':'database','vpn':'VPN','staging':'web application','dev':'web application',
+    'monitoring':'Grafana','cdn':'nginx','storage':'S3'};
+  const types=[...new Set(S.findings.map(f=>f.type))];
+  types.forEach(t=>{ if(typeMap[t]) techKeywords.push(typeMap[t]); });
+  if(!techKeywords.length) techKeywords.push('web application');
+  const queries=techKeywords.slice(0,4);
+  for(const q of queries){
+    try{
+      const data=await fetchNvdCves(q);
+      (data.vulnerabilities||[]).forEach(v=>{
+        const cve=v.cve; const id=cve.id;
+        const desc=(cve.descriptions?.find(d=>d.lang==='en')?.value||'').slice(0,220);
+        const score=cve.metrics?.cvssMetricV31?.[0]?.cvssData?.baseScore
+                  ||cve.metrics?.cvssMetricV30?.[0]?.cvssData?.baseScore
+                  ||cve.metrics?.cvssMetricV2?.[0]?.cvssData?.baseScore||0;
+        const severity=score>=9?'critical':score>=7?'high':score>=4?'medium':'low';
+        const cwes=(cve.weaknesses||[]).flatMap(w=>w.description.map(d=>d.value)).filter(c=>c.startsWith('CWE-'));
+        if(!S.cveData.find(c=>c.id===id)) S.cveData.push({id,desc,score,severity,cwes,keyword:q});
+      });
+      log('NVD',`${(data.vulnerabilities||[]).length} CVEs for "${q}"`,'find');
+    }catch(e){ if(e.name==='AbortError') throw e; log('NVD','Error querying CVE: '+e.message,'warning'); }
+  }
+  S.stats.c=S.cveData.length; updateStats();
+  if(S.cveData.length){
+    document.getElementById('badge-cve').style.display='inline';
+    document.getElementById('badge-cve').textContent=S.cveData.length;
+    renderCVE();
+  }
+  log('NVD',`Total: ${S.cveData.length} CVEs / ${[...new Set(S.cveData.flatMap(c=>c.cwes))].length} unique CWEs`,'success');
+}
+
+// ══════════════════════════════════════════════
+//  AI ENGINE
+// ══════════════════════════════════════════════
+async function callAI(systemPrompt, userPrompt){
+  // Routed through the admin backend, which holds the OpenAI/Grok secrets encrypted
+  // and tries the same engine fallback chain server-side.
+  const base=apiBaseUrl();
+  if(!base) throw new Error('No API Base configured — set it in the sidebar to use the AI engine.');
+  const chain=ENGINE_CHAIN[S.activeEngine]||['grok','openai'];
+  try{
+    const r=await fetch(`${base}/api/v2/ai/classify`,{
+      method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({engine_chain:chain, system_prompt:systemPrompt, user_prompt:userPrompt}),
+      signal:S.abortCtrl.signal
+    });
+    const data=await r.json();
+    if(!r.ok) throw new Error(data.detail||`Backend proxy error: ${r.status}`);
+    if(!data.text) throw new Error('empty response');
+    S.engineUsed=data.engine_used; return data.text;
+  }catch(e){
+    if(e.name==='AbortError') throw e;
+    throw new Error(`AI classification failed: ${e.message}`);
+  }
+}
+
+async function runAIClassify(allSubs){
+  log('AI',`Classifying ${allSubs.size} subdomains...`,'info');
+  const subList=[];
+  allSubs.forEach((v,k)=>subList.push({subdomain:k,ips:v.ips,sources:v.sources,ports:v.ports}));
+  const batchSize=25;
+  for(let i=0;i<subList.length;i+=batchSize){
+    const batch=subList.slice(i,i+batchSize);
+    try{
+      const sys=`You are a cybersecurity expert. Classify subdomains for attack surface priority. Reply ONLY with a valid JSON array, no markdown.`;
+      const usr=`Classify these subdomains. Each item needs: subdomain, priority (critical/high/medium/low), type (admin|api|dev|staging|mail|cdn|storage|vpn|db|monitoring|web), reason (max 80 chars), root_domain, attack_surface (brief note on enumeration approach).
+Subdomains: ${JSON.stringify(batch)}
+Rules:
+- critical: admin panels, DB endpoints, VPN/bastion, backup systems, internal tools
+- high: API endpoints, dev/staging, CI/CD, git repos, monitoring dashboards
+- medium: mail servers, CDN, static assets, partner portals
+- low: www, blog, public marketing pages`;
+      const txt=await callAI(sys,usr);
+      let classified=[];
+      try{classified=JSON.parse(txt.replace(/```json|```/g,'').trim());}catch{classified=[];}
+      const classMap={};
+      classified.forEach(c=>classMap[c.subdomain]=c);
+      batch.forEach(item=>{
+        const cl=classMap[item.subdomain]||{priority:'low',type:'web',reason:'Unclassified',attack_surface:'Standard web recon'};
+        S.findings.push({subdomain:item.subdomain,ips:item.ips,ports:item.ports,
+          source:item.sources.join(', '),priority:cl.priority||'low',
+          type:cl.type||'web',reason:cl.reason||'',root_domain:cl.root_domain||'',
+          attack_surface:cl.attack_surface||''});
+      });
+      log('AI',`Batch ${Math.floor(i/batchSize)+1}/${Math.ceil(subList.length/batchSize)} classified [${S.engineUsed}]`,'success');
+    }catch(e){
+      if(e.name==='AbortError') throw e;
+      batch.forEach(item=>S.findings.push({subdomain:item.subdomain,ips:item.ips,ports:item.ports,
+        source:item.sources.join(', '),...basicClassifySub(item.subdomain)}));
+    }
+  }
+}
+
+function basicClassify(allSubs){
+  allSubs.forEach((v,sub)=>S.findings.push({subdomain:sub,ips:v.ips,ports:v.ports,
+    source:v.sources.join(', '),root_domain:'',...basicClassifySub(sub)}));
+}
+function basicClassifySub(sub){
+  const s=sub.toLowerCase();
+  if(/admin|manage|control|panel|cpanel|plesk/.test(s)) return{priority:'critical',type:'admin',reason:'Admin interface — high-value target',attack_surface:'Auth bruteforce, default creds, exposed management'};
+  if(/vpn|remote|rdp|bastion|jump/.test(s)) return{priority:'critical',type:'vpn',reason:'Remote access endpoint',attack_surface:'VPN credential stuffing, CVE scanning'};
+  if(/db|database|sql|mysql|mongo|redis|elastic|postgres/.test(s)) return{priority:'critical',type:'db',reason:'Database endpoint exposed',attack_surface:'Unauthenticated access, injection attacks'};
+  if(/api|graphql|rest|ws\./.test(s)) return{priority:'high',type:'api',reason:'API endpoint',attack_surface:'Endpoint fuzzing, auth bypass, IDOR'};
+  if(/staging|stage|uat|qa|test|sandbox/.test(s)) return{priority:'high',type:'staging',reason:'Non-production environment',attack_surface:'Weaker auth, debug endpoints, info disclosure'};
+  if(/dev|develop|preview|alpha|beta/.test(s)) return{priority:'high',type:'dev',reason:'Development environment',attack_surface:'Source exposure, debug mode, weak auth'};
+  if(/git|gitlab|jenkins|ci|travis|build/.test(s)) return{priority:'high',type:'monitoring',reason:'CI/CD or code repository',attack_surface:'Token exfiltration, pipeline injection'};
+  if(/backup|old|legacy|archive|bak/.test(s)) return{priority:'high',type:'web',reason:'Potentially outdated/backup system',attack_surface:'Unpatched CVEs, exposed backups'};
+  if(/mail|smtp|mx|imap|pop|webmail/.test(s)) return{priority:'medium',type:'mail',reason:'Mail infrastructure',attack_surface:'Email harvesting, SPF/DKIM analysis'};
+  if(/cdn|static|assets|media|images|files/.test(s)) return{priority:'low',type:'cdn',reason:'Static content delivery',attack_surface:'Content enumeration, misconfig S3/CDN'};
+  if(/monitor|grafana|kibana|metrics|prometheus/.test(s)) return{priority:'high',type:'monitoring',reason:'Monitoring dashboard',attack_surface:'Unauthenticated metrics, log exposure'};
+  return{priority:'low',type:'web',reason:'Standard web subdomain',attack_surface:'Standard web vulnerability assessment'};
+}
+
+async function callAIAnalysis(){
+  const panel=document.getElementById('aiPanel');
+  panel.innerHTML='<div class="empty"><span class="spin"></span><div class="empty-t" style="margin-top:9px">// AI GENERATING THREAT INTELLIGENCE...</div></div>';
+  const summary={
+    total:S.findings.length, critical:S.findings.filter(f=>f.priority==='critical').length,
+    high:S.findings.filter(f=>f.priority==='high').length, cve_count:S.cveData.length,
+    top_cves:S.cveData.slice(0,5).map(c=>({id:c.id,score:c.score,cwes:c.cwes})),
+    types:[...new Set(S.findings.map(f=>f.type))], wayback:S.wbUrls.length,
+    sample:S.findings.slice(0,12).map(f=>({sub:f.subdomain,type:f.type,priority:f.priority,ports:f.ports,ips:f.ips}))
+  };
+  try{
+    const sys=`You are a senior penetration tester and threat intelligence analyst. Generate a concise, actionable Phase 1 recon report.`;
+    const usr=`Analyze this recon data and provide a professional threat intelligence report.
+Data: ${JSON.stringify(summary)}
+Reply ONLY in JSON (no markdown):
+{"risk_score":0-10,"summary":"2-3 sentence executive summary","enumeration_paths":["top 4 enumeration approaches"],"most_dangerous":"single most critical finding","cve_impact":"brief CVE summary","immediate_actions":["4 specific recommendations"],"phase2_priority":["4 targets"],"phase2_commands":["4 terminal commands"]}`;
+    const txt=await callAI(sys,usr);
+    let ai; try{ai=JSON.parse(txt.replace(/```json|```/g,'').trim());}catch{ai=null;}
+    if(ai) renderAIPanel(ai); else renderAIFallback();
+    log('AI',`Threat intelligence report generated [${S.engineUsed}]`,'ai');
+  }catch(e){ if(e.name==='AbortError') throw e; renderAIFallback(); log('AI','AI analysis unavailable — showing summary','warning'); }
+}
+
+function renderAIPanel(ai){
+  const panel=document.getElementById('aiPanel');
+  const clusters={}; S.findings.forEach(fi=>{const t=fi.type||'web';if(!clusters[t])clusters[t]=[];clusters[t].push(fi.subdomain);});
+  const score=ai.risk_score||0;
+  const rc=score>=8?'var(--red)':score>=5?'var(--orange)':'var(--yellow)';
+  const barW=Math.min(100,score*10);
+  const barC=score>=8?'#f43f5e':score>=5?'#fb923c':'#f59e0b';
+  const maxCount=Math.max(...Object.values(clusters).map(a=>a.length),1);
+  panel.innerHTML=`
+  <div class="ai-sec"><div class="ai-sec-t">Risk Assessment</div>
+    <div class="risk-meter"><span style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;color:${rc}">${score}/10</span>
+    <div class="risk-bar"><div class="risk-fill" style="width:${barW}%;background:${barC}"></div></div></div>
+    <div class="ai-p" style="margin-top:10px">${escHtml(ai.summary||'')}</div></div>
+  <div class="ai-sec"><div class="ai-sec-t">Most Critical Finding</div>
+    <div class="ai-p" style="color:var(--orange)">${escHtml(ai.most_dangerous||'')}</div></div>
+  ${ai.cve_impact?`<div class="ai-sec"><div class="ai-sec-t">CVE Impact Assessment</div><div class="ai-p">${escHtml(ai.cve_impact)}</div></div>`:''}
+  <div class="ai-sec"><div class="ai-sec-t">Enumeration Paths — Phase 2</div>
+    <ul class="vuln-list">${(ai.enumeration_paths||[]).map(v=>`<li>${escHtml(v)}</li>`).join('')}</ul></div>
+  ${ai.phase2_commands&&ai.phase2_commands.length?`<div class="ai-sec"><div class="ai-sec-t">Phase 2 Terminal Commands</div>
+    ${ai.phase2_commands.map(cmd=>`<div style="margin-bottom:5px;padding:6px 9px;background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--green)">${escHtml(cmd)}</div>`).join('')}</div>`:''}
+  <div class="ai-sec"><div class="ai-sec-t">Phase 2 Priority Targets</div>
+    <ul class="vuln-list">${(ai.phase2_priority||[]).map(v=>`<li>${escHtml(v)}</li>`).join('')}</ul></div>
+  <div class="ai-sec"><div class="ai-sec-t">Immediate Actions</div>
+    <ul class="vuln-list">${(ai.immediate_actions||[]).map(a=>`<li>${escHtml(a)}</li>`).join('')}</ul></div>
+  <div class="ai-sec"><div class="ai-sec-t">Subdomain Clusters</div>
+    <div class="cluster-grid">
+    ${Object.entries(clusters).map(([type,doms])=>`
+    <div class="cluster-card type-${type}" onclick="setFiltByType('${type}')">
+      <div class="cluster-t"><span class="tag ${type}">${type.toUpperCase()}</span></div>
+      <div class="cluster-count">${doms.length}</div>
+      <div class="cluster-sub">hosts discovered</div>
+      <div class="cluster-pills">${doms.slice(0,3).map(d=>`<span class="cp">${escHtml(d.split('.')[0])}</span>`).join('')}${doms.length>3?`<span class="cp">+${doms.length-3}</span>`:''}</div>
+      <div class="cluster-bar"><div class="cluster-bar-fill" style="width:${Math.round(doms.length/maxCount*100)}%"></div></div>
+    </div>`).join('')}
+    </div></div>
+  <div class="phase2-banner visible">
+    <div class="phase2-title">Ready for Phase 2 — Active Exploitation</div>
+    <div class="phase2-body">Phase 1 recon complete. ${S.findings.filter(f=>f.priority==='critical').length} critical surfaces and ${S.cveData.filter(c=>c.score>=7).length} high-severity CVEs identified.</div>
+    <div class="phase2-targets">
+    ${(ai.phase2_priority||[]).slice(0,4).map(t=>`<div class="phase2-target">${escHtml(t)}</div>`).join('')}
+    </div>
+    <span class="phase2-go" onclick="goPhase2()">▶ ADVANCE TO PHASE 2</span>
+  </div>`;
+}
+
+function renderAIFallback(){
+  const panel=document.getElementById('aiPanel');
+  const clusters={}; S.findings.forEach(fi=>{const t=fi.type||'web';if(!clusters[t])clusters[t]=[];clusters[t].push(fi.subdomain);});
+  const crit=S.findings.filter(x=>x.priority==='critical').length;
+  const high=S.findings.filter(x=>x.priority==='high').length;
+  const maxCount=Math.max(...Object.values(clusters).map(a=>a.length),1);
+  panel.innerHTML=`
+  <div class="ai-sec"><div class="ai-sec-t">Scan Summary</div>
+    <div class="ai-p"><strong>${S.findings.length}</strong> hosts · <span style="color:var(--red)">${crit} critical</span> · <span style="color:var(--orange)">${high} high</span> · <strong>${S.cveData.length}</strong> CVEs</div></div>
+  <div class="ai-sec"><div class="ai-sec-t">Subdomain Clusters</div>
+    <div class="cluster-grid">
+    ${Object.entries(clusters).map(([type,doms])=>`
+    <div class="cluster-card type-${type}" onclick="setFiltByType('${type}')">
+      <div class="cluster-t"><span class="tag ${type}">${type.toUpperCase()}</span></div>
+      <div class="cluster-count">${doms.length}</div>
+      <div class="cluster-sub">hosts</div>
+      <div class="cluster-pills">${doms.slice(0,3).map(d=>`<span class="cp">${escHtml(d.split('.')[0])}</span>`).join('')}</div>
+      <div class="cluster-bar"><div class="cluster-bar-fill" style="width:${Math.round(doms.length/maxCount*100)}%"></div></div>
+    </div>`).join('')}
+    </div></div>
+  <div class="phase2-banner visible">
+    <div class="phase2-title">Ready for Phase 2</div>
+    <div class="phase2-body">Phase 1 complete. ${crit} critical and ${high} high-priority targets identified.</div>
+    <span class="phase2-go" onclick="goPhase2()">▶ ADVANCE TO PHASE 2</span>
+  </div>`;
+}
+
+function setFiltByType(type){
+  S.filter=type;
+  document.querySelectorAll('.filters .fb').forEach(b=>b.classList.remove('sel'));
+  renderFindings();
+  document.querySelectorAll('#view-phase1 .tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('#view-phase1 .tc').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('#view-phase1 .tab')[1].classList.add('on');
+  document.getElementById('tc-findings').classList.add('on');
+}
+
+function renderCVE(){
+  const wrap=document.getElementById('cveWrap');
+  if(!S.cveData.length) return;
+  const sorted=[...S.cveData].sort((a,b)=>b.score-a.score);
+  wrap.innerHTML=`<div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);margin-bottom:10px;padding:0 2px">${S.cveData.length} CVEs · ${[...new Set(S.cveData.flatMap(c=>c.cwes))].length} unique CWEs from NVD</div>`
+  +sorted.map((c,i)=>{
+    const sc=c.score>=9?'crit':c.score>=7?'high':c.score>=4?'med':'low';
+    return `<div class="cve-card ${c.severity}">
+      <div class="cve-h" onclick="togCVE(${i})">
+        <span class="cve-id">${escHtml(c.id)}</span>
+        ${c.cwes.map(cw=>`<span class="cwe-badge">${escHtml(cw)}</span>`).join('')}
+        <span style="flex:1"></span>
+        <span class="cve-score ${sc}">CVSS ${c.score}</span>
+        <span class="tag ${c.severity}" style="margin-left:6px">${c.severity.toUpperCase()}</span>
+        <span class="chev" id="cc-${i}" style="margin-left:6px">▶</span>
+      </div>
+      <div class="cve-desc" id="cd-${i}">${escHtml(c.desc)}<br><span style="color:var(--muted);font-size:9px;margin-top:4px;display:block">Context: ${escHtml(c.keyword)}</span></div>
+    </div>`;
+  }).join('');
+  document.getElementById('enumRecommend').style.display='block';
+}
+function togCVE(i){ document.getElementById('cd-'+i).classList.toggle('open'); document.getElementById('cc-'+i).classList.toggle('open'); }
+
+function renderEnumRecommendations(domain){
+  const cards=document.getElementById('enumCards'); if(!cards) return;
+  const recs=[
+    {tool:'nuclei',desc:'CVE template matching on all subdomains',cmd:`nuclei -l subdomains.txt -t cves/ -t misconfigs/ -t exposed-panels/ -severity critical,high -o nuclei_${domain}.txt`},
+    {tool:'naabu',desc:'Full port sweep on discovered IPs',cmd:`naabu -l ips.txt -p 80,443,8080,8443,9200,6379,3306,5432,27017 -o ports_${domain}.txt`},
+    {tool:'ffuf',desc:'Directory & endpoint fuzzing on all web hosts',cmd:`ffuf -w /usr/share/seclists/Discovery/Web-Content/raft-medium-words.txt -u https://${domain}/FUZZ -mc 200,301,302,403 -o ffuf_${domain}.json`},
+    {tool:'feroxbuster',desc:'Recursive content discovery with auto-calibration',cmd:`feroxbuster -u https://${domain} -w /usr/share/seclists/Discovery/Web-Content/common.txt --depth 3 --auto-tune -o ferox_${domain}.txt`},
+    {tool:'gau',desc:'Historical parameter extraction for injection fuzzing',cmd:`gau ${domain} | grep "=" | qsreplace "FUZZ" | httpx -silent | nuclei -t fuzzing/`},
+    {tool:'amass',desc:'Active subdomain brute-force with DNS permutation',cmd:`amass enum -active -brute -d ${domain} -rf resolvers.txt -o amass_active_${domain}.txt`},
+  ];
+  cards.innerHTML=recs.map(r=>`
+  <div class="enum-card">
+    <div class="enum-h"><span class="enum-tool">[${r.tool.toUpperCase()}]</span><span class="enum-desc">${escHtml(r.desc)}</span></div>
+    <div class="enum-cmd">${escHtml(r.cmd)}</div>
+  </div>`).join('');
+}
+
+function buildAttackVectors(domain){
+  S.attackVectors=[];
+  const types=[...new Set(S.findings.map(f=>f.type))];
+  const critFindings=S.findings.filter(f=>f.priority==='critical');
+  if(critFindings.length){
+    S.attackVectors.push({type:'observed',label:'Admin Panel Exposure',
+      detail:`${critFindings.filter(f=>f.type==='admin').length} admin interface(s) discovered. Direct credential attack, default login bypass, or CVE exploitation possible.`,
+      cves:S.cveData.filter(c=>c.keyword.includes('admin')||c.severity==='critical').slice(0,3).map(c=>c.id)});
+  }
+  if(S.findings.filter(f=>f.type==='db').length){
+    S.attackVectors.push({type:'observed',label:'Database Endpoint Exposed',
+      detail:'Database subdomains found accessible. Risk: unauthenticated access, direct injection, data exfiltration.',
+      cves:S.cveData.filter(c=>c.keyword.includes('database')||c.cwes.includes('CWE-89')).slice(0,3).map(c=>c.id)});
+  }
+  if(S.findings.filter(f=>f.type==='vpn').length){
+    S.attackVectors.push({type:'observed',label:'VPN / Remote Access Surface',
+      detail:'VPN endpoints exposed to internet. Check for CVE-based exploits (Fortinet, Pulse, Cisco), credential stuffing, and client certificate bypass.',
+      cves:S.cveData.filter(c=>c.keyword.includes('VPN')).slice(0,3).map(c=>c.id)});
+  }
+  if(S.wbUrls.length){
+    const jsUrls=S.wbUrls.filter(u=>u.includes('.js'));
+    S.attackVectors.push({type:'possible',label:'JavaScript Secrets & Endpoint Leakage',
+      detail:`${jsUrls.length} JS files in URL history. Extract API keys, internal endpoints, GraphQL schemas, and hardcoded credentials with secretfinder/trufflehog.`,
+      cves:S.cveData.filter(c=>c.cwes.includes('CWE-200')||c.cwes.includes('CWE-312')).slice(0,2).map(c=>c.id)});
+  }
+  if(types.includes('staging')||types.includes('dev')){
+    S.attackVectors.push({type:'possible',label:'Non-Production Environment Exploitation',
+      detail:'Dev/staging subdomains found. These often have debug mode enabled, weaker auth, or CORS misconfigurations.',
+      cves:S.cveData.filter(c=>c.cwes.includes('CWE-284')||c.cwes.includes('CWE-732')).slice(0,2).map(c=>c.id)});
+  }
+  if(types.includes('api')){
+    S.attackVectors.push({type:'possible',label:'API Attack Surface — IDOR / Auth Bypass',
+      detail:'API subdomains identified. Fuzz endpoints with ffuf/nuclei API templates. Check for missing authentication, IDOR, rate limit bypass, and GraphQL introspection.',
+      cves:S.cveData.filter(c=>c.keyword.includes('API')||c.cwes.includes('CWE-639')).slice(0,2).map(c=>c.id)});
+  }
+  S.attackVectors.push({type:'oriented',label:'Subdomain Takeover Opportunity',
+    detail:`${S.findings.length} subdomains enumerated. Check CNAME chains against dangling provider records (GitHub Pages, Heroku, Netlify, Azure). Use nuclei takeover templates.`,cves:[]});
+  S.attackVectors.push({type:'oriented',label:'Port Service Exploitation Chain',
+    detail:'Run naabu against all discovered IPs then pipe to nuclei: naabu -l ips.txt | nuclei -t network/ -t cves/ for service-level CVE matching.',
+    cves:S.cveData.filter(c=>c.score>=7).slice(0,3).map(c=>c.id)});
+  if(S.wbUrls.length){
+    S.attackVectors.push({type:'oriented',label:'Historical URL Parameter Injection',
+      detail:`${S.wbUrls.length} archived URLs. Extract unique parameters → fuzz with SQLi, XSS, SSRF, path traversal payloads. gau + gf patterns + qsreplace pipeline recommended.`,
+      cves:S.cveData.filter(c=>c.cwes.includes('CWE-89')||c.cwes.includes('CWE-79')).slice(0,2).map(c=>c.id)});
+  }
+  if(S.attackVectors.length){
+    document.getElementById('badge-atk').style.display='inline';
+    document.getElementById('badge-atk').textContent=S.attackVectors.length;
+    renderAttackVectors();
+  }
+}
+
+function renderAttackVectors(){
+  const wrap=document.getElementById('atkWrap'); if(!S.attackVectors.length) return;
+  const typeOrder={observed:0,possible:1,oriented:2};
+  const sorted=[...S.attackVectors].sort((a,b)=>(typeOrder[a.type]||0)-(typeOrder[b.type]||0));
+  wrap.innerHTML=`<div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);margin-bottom:12px;padding:13px 16px 0">${sorted.filter(a=>a.type==='observed').length} observed · ${sorted.filter(a=>a.type==='possible').length} possible · ${sorted.filter(a=>a.type==='oriented').length} oriented</div>`
+  +`<div style="padding:0 16px 16px">`+sorted.map((a,i)=>`
+  <div class="atk-card ${a.type}">
+    <div class="atk-h" onclick="togAtk(${i})">
+      <span class="atk-type-pill ${a.type}">${a.type.toUpperCase()}</span>
+      <span class="atk-label">${escHtml(a.label)}</span>
+      <span class="chev" id="ac-${i}">▶</span>
+    </div>
+    <div class="atk-body" id="ab-${i}">
+      ${escHtml(a.detail)}
+      ${a.cves&&a.cves.length?`<div class="atk-cve-ref">${a.cves.map(c=>`<span class="atk-cve-pill">${escHtml(c)}</span>`).join('')}</div>`:''}
+    </div>
+  </div>`).join('')+'</div>';
+}
+function togAtk(i){ document.getElementById('ab-'+i).classList.toggle('open'); document.getElementById('ac-'+i).classList.toggle('open'); }
+
+function renderFindings(){
+  const wrap=document.getElementById('findingsWrap');
+  const list=S.filter==='all'?S.findings:S.findings.filter(f=>f.priority===S.filter||f.type===S.filter);
+  if(!list.length){wrap.innerHTML=`<div class="empty"><div class="empty-ico">◈</div><div class="empty-t">// NO FINDINGS MATCH</div></div>`;return;}
+  const order={critical:0,high:1,medium:2,low:3};
+  const sorted=[...list].sort((a,b)=>(order[a.priority]||4)-(order[b.priority]||4));
+  wrap.innerHTML=sorted.map((f,i)=>`
+  <div class="fc"><div class="fh" onclick="togF(${i})">
+    <span class="tag ${f.priority||'low'}">${(f.priority||'LOW').toUpperCase()}</span>
+    <span class="fd" title="${f.subdomain}">${escHtml(f.subdomain)}</span>
+    ${f.type?`<span class="tag ${f.type}">${f.type.toUpperCase()}</span>`:''}
+    <span class="chev" id="chev-${i}">▶</span>
+  </div>
+  <div class="fb2" id="fb-${i}">
+    <div class="meta">
+      <span class="mi">IP: <span>${escHtml((f.ips||[]).join(', ')||'N/A')}</span></span>
+      ${f.ports&&f.ports.length?`<span class="mi">Ports: <span>${escHtml(f.ports.join(', '))}</span></span>`:''}
+      <span class="mi">Source: <span>${escHtml(f.source||'')}</span></span>
+      ${f.root_domain?`<span class="mi">Root: <span>${escHtml(f.root_domain)}</span></span>`:''}
+    </div>
+    ${f.ports&&f.ports.length?`<div style="margin-top:6px"><span style="font-size:8px;font-family:'JetBrains Mono',monospace;color:var(--muted)">OPEN PORTS</span>
+    <div class="pbadges">${f.ports.map(p=>`<span class="pb2">${p}</span>`).join('')}</div></div>`:''}
+    <div class="ai-reason"><strong>Classification:</strong> ${escHtml(f.reason||'')}</div>
+    ${f.attack_surface?`<div class="ai-reason" style="margin-top:5px;border-left-color:var(--orange)"><strong style="color:var(--orange)">Enumeration:</strong> ${escHtml(f.attack_surface)}</div>`:''}
+  </div></div>`).join('');
+}
+function togF(i){ document.getElementById('fb-'+i).classList.toggle('open'); document.getElementById('chev-'+i).classList.toggle('open'); }
+
+function syntaxHL(json){
+  return JSON.stringify(json,null,2).replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,m=>{
+    if(/^"/.test(m)) return/:$/.test(m)?`<span class="jk">${m}</span>`:`<span class="js">${m}</span>`;
+    if(/true|false/.test(m)) return`<span class="jb">${m}</span>`;
+    return`<span class="jn">${m}</span>`;
+  });
+}
+function renderJSON(){ if(!S.jsonData) return; document.getElementById('jsonOut').innerHTML=syntaxHL(S.jsonData); }
+function copyJSON(fmt){
+  if(!S.jsonData){toast('No data','err');return;}
+  let text;
+  if(fmt==='csv'){
+    const rows=[['subdomain','priority','type','ips','ports','source','reason','attack_surface']];
+    S.findings.forEach(f=>rows.push([f.subdomain,f.priority,f.type,(f.ips||[]).join('|'),(f.ports||[]).join('|'),f.source,f.reason,f.attack_surface]));
+    text=rows.map(r=>r.map(c=>`"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  }else{text=JSON.stringify(S.jsonData,null,2);}
+  navigator.clipboard.writeText(text); toast('✓ Copied to clipboard');
+}
+function dlJSON(fmt){
+  if(!S.jsonData){toast('No data','err');return;}
+  let content,type,ext;
+  if(fmt==='csv'){
+    const rows=[['subdomain','priority','type','ips','ports','source','reason','attack_surface']];
+    S.findings.forEach(f=>rows.push([f.subdomain,f.priority,f.type,(f.ips||[]).join('|'),(f.ports||[]).join('|'),f.source,f.reason,f.attack_surface]));
+    content=rows.map(r=>r.map(c=>`"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+    type='text/csv';ext='csv';
+  }else{content=JSON.stringify(S.jsonData,null,2);type='application/json';ext='json';}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type}));
+  a.download=`sentinel_phase1_${Date.now()}.${ext}`; a.click();
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 2 — LOAD CONTEXT
+// ══════════════════════════════════════════════
+function loadPhase1Context(){
+  let p1=null;
+  try{ p1=JSON.parse(localStorage.getItem('sentinel_phase1')||'null'); }catch(e){}
+  if(!p1 && window.SENTINEL_PHASE1){ p1=window.SENTINEL_PHASE1; }
+  if(p1 && p1.targets){
+    P2.p1Data=p1;
+    const stats=p1.statistics||{};
+    document.getElementById('ctx-targets').textContent=(p1.targets||[]).join(', ').substring(0,28)||'—';
+    document.getElementById('ctx-subs').textContent=stats.total_subdomains||'—';
+    document.getElementById('ctx-crit').textContent=stats.critical||0;
+    document.getElementById('ctx-high').textContent=stats.high||0;
+    document.getElementById('ctx-cves').textContent=stats.cve_count||0;
+    document.getElementById('ctx-wb').textContent=stats.wayback_urls||0;
+    document.getElementById('readyBanner').classList.add('visible');
+    document.getElementById('readyBody').textContent=`${stats.total_subdomains||0} subdomains · ${stats.critical||0} critical · ready for active exploitation.`;
+    document.getElementById('noCtx').style.display='none';
+  } else {
+    document.getElementById('noCtx').style.display='block';
+    ['ctx-targets','ctx-subs','ctx-crit','ctx-high','ctx-cves','ctx-wb'].forEach(id=>{document.getElementById(id).textContent='—';});
+  }
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 2 — WEBSOCKET
+// ══════════════════════════════════════════════
+async function checkBackendHealth(apiBase){
+  // Quick reachability probe before attempting the WS handshake.
+  // A NetworkError here almost always means: backend down, wrong host/port, or CORS.
+  try{
+    const ctrl=new AbortController();
+    const t=setTimeout(()=>ctrl.abort(),3000);
+    const r=await fetch(`${apiBase}/health`,{signal:ctrl.signal}).catch(()=>fetch(apiBase,{signal:ctrl.signal}));
+    clearTimeout(t);
+    return r && (r.ok || r.status<500);
+  }catch(e){ return false; }
+}
+
+let wsRetryAttempt=0;
+let wsRetryTimer=null;
+
+async function connectWS(){
+  if(P2.ws && P2.ws.readyState===WebSocket.OPEN){ P2.ws.close(); return; }
+  if(wsRetryTimer){ clearTimeout(wsRetryTimer); wsRetryTimer=null; }
+
+  const apiBase=document.getElementById('apiBase').value.trim();
+  const base=apiBase.replace(/^http/,'ws');
+  const url=`${base}/ws/${P2.scanId||'phase2_'+Date.now()}`;
+  setWsStatus('connecting');
+
+  // Pre-flight check so we can surface an accurate diagnosis instead of a bare NetworkError.
+  const reachable=await checkBackendHealth(apiBase);
+  if(!reachable){
+    setWsStatus('error');
+    p2log('WS',`Cannot reach backend at ${apiBase}. Confirm: (1) the server process is running, `+
+      `(2) the host/port in the API Base field matches it exactly, (3) CORS is enabled on the `+
+      `backend for this page's origin, (4) if this page is served over https://, the backend must `+
+      `support wss:// (TLS), not plain ws://.`,'error');
+    scheduleWsRetry();
+    return;
+  }
+
+  try{
+    P2.ws=new WebSocket(url);
+    P2.ws.onopen=()=>{
+      wsRetryAttempt=0;
+      setWsStatus('connected');
+      p2log('WS','WebSocket connected to Phase 2 backend','success');
+    };
+    P2.ws.onmessage=(e)=>{
+      try{ handleWsEvent(JSON.parse(e.data||'{}')); }
+      catch(err){ p2log('WS','Malformed event from backend: '+err.message,'error'); }
+    };
+    P2.ws.onerror=()=>{
+      setWsStatus('error');
+      p2log('WS','WebSocket error — backend reachable over HTTP but the /ws route rejected the '+
+        'handshake. Check the server defines a route matching /ws/{scan_id} and that it isn\'t '+
+        'blocked by a proxy stripping the Upgrade header.','error');
+    };
+    P2.ws.onclose=(ev)=>{
+      setWsStatus('disconnected');
+      if(P2.scanning){
+        p2log('WS',`WebSocket disconnected (code ${ev.code}${ev.reason?': '+ev.reason:''})`,'warning');
+        scheduleWsRetry();
+      }
+    };
+  }catch(err){
+    setWsStatus('error');
+    p2log('WS','Connection failed: '+err.message,'error');
+    scheduleWsRetry();
+  }
+}
+
+function scheduleWsRetry(){
+  if(!P2.scanning) return; // only auto-retry while a scan is active
+  wsRetryAttempt=Math.min(wsRetryAttempt+1,5);
+  const delay=Math.min(1000*Math.pow(2,wsRetryAttempt),16000); // exponential backoff, capped at 16s
+  p2log('WS',`Retrying connection in ${Math.round(delay/1000)}s…`,'system');
+  wsRetryTimer=setTimeout(connectWS,delay);
+}
+function setWsStatus(state){
+  const dot=document.getElementById('wsDot');
+  const txt=document.getElementById('wsTxt');
+  const base=document.getElementById('apiBase').value;
+  if(state==='connected'){ dot.className='ws-dot conn'; txt.textContent='Connected · '+base; }
+  else if(state==='connecting'){ dot.className='ws-dot'; txt.textContent='Connecting…'; }
+  else if(state==='error'){ dot.className='ws-dot err'; txt.textContent='Error · '+base; }
+  else{ dot.className='ws-dot'; txt.textContent='Disconnected · '+base; }
+}
+function handleWsEvent(evt){
+  const {type,module,data}=evt;
+  const mod=(module||'SYSTEM').toUpperCase();
+  switch(type){
+    case 'log': p2log(mod,data.message||'',data.level||'info'); break;
+    case 'progress': setP2Prog(data.pct||0); if(data.phase) setP2Status(data.phase); break;
+    case 'asset': onAssetEvent(data); break;
+    case 'tech': onTechEvent(data); break;
+    case 'api_endpoint': onApiEvent(data); break;
+    case 'exposure': onExposureEvent(data); break;
+    case 'graph': onGraphEvent(data); break;
+    case 'stats':
+      if(data.assets!==undefined) P2.stats.a=data.assets;
+      if(data.vulns!==undefined) P2.stats.v=data.vulns;
+      if(data.endpoints!==undefined) P2.stats.e=data.endpoints;
+      if(data.exposed!==undefined) P2.stats.r=data.exposed;
+      updateP2Stats(); break;
+    case 'complete': onScanComplete(data); break;
+    case 'error': p2log(mod,data.message||'Unknown error','error'); toast(data.message||'Phase 2 error','err'); break;
+    default: if(data&&data.message) p2log(mod,data.message,'system');
+  }
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 2 — LAUNCH
+// ══════════════════════════════════════════════
+async function startPhase2(){
+  const apiBase=document.getElementById('apiBase').value;
+  P2.scanning=true; P2.logCount=0;
+  P2.assets=[]; P2.techProfile=[]; P2.apiEndpoints=[]; P2.exposures=[];
+  P2.graphData={nodes:[],edges:[]}; P2.stats={a:0,v:0,e:0,r:0};
+
+  ['p2termLog'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=''; });
+  document.getElementById('assetTableWrap').innerHTML='<div class="empty"><span class="spin"></span><div class="empty-t" style="margin-top:8px">// SCANNING...</div></div>';
+  document.getElementById('techGrid').innerHTML='<div class="empty"><span class="spin"></span><div class="empty-t" style="margin-top:8px">// FINGERPRINTING...</div></div>';
+  document.getElementById('apiList').innerHTML='<div class="empty"><span class="spin"></span><div class="empty-t" style="margin-top:8px">// DISCOVERING...</div></div>';
+  document.getElementById('expList').innerHTML='<div class="empty"><span class="spin"></span><div class="empty-t" style="margin-top:8px">// ANALYZING...</div></div>';
+  document.getElementById('graphEmpty').style.display='flex';
+  ['badge-a','badge-t','badge-api','badge-e'].forEach(id=>{document.getElementById(id).style.display='none';});
+  document.getElementById('expSummary').style.display='none';
+  document.getElementById('techSummary').style.display='none';
+  document.getElementById('p2runBtn').disabled=true;
+  document.getElementById('p2runBtn').innerHTML='<span class="spin"></span>RUNNING PHASE 2...';
+  document.getElementById('p2stopBtn').style.display='block';
+  setP2Status('running');
+  document.getElementById('p2scanProg').style.display='block';
+  setP2Prog(2);
+
+  p2log('SYSTEM','═══ WebPwn Collective Phase 2 Initialized ═══','phase');
+  p2log('SYSTEM',`Modules: ${[...activeModules].join(' · ')}`,'system');
+  p2log('SYSTEM',`Intensity: ${document.getElementById('cfgIntensity').value} · Threads: ${document.getElementById('cfgThreads').value}`,'system');
+  if(P2.p1Data) p2log('SYSTEM',`Phase 1 context: ${P2.p1Data.statistics?.total_subdomains||0} hosts · ${P2.p1Data.statistics?.critical||0} critical`,'info');
+  p2logSep();
+
+  const payload=buildIngestPayload();
+  P2.scanId='scan_'+Date.now();
+  if(!P2.ws || P2.ws.readyState!==WebSocket.OPEN) connectWS();
+  armP2CompleteTimeout();
+
+  try{
+    p2log('ORCHESTRATOR','Sending Phase 1 data to /api/v2/phase2/ingest','info');
+    let r;
+    try{
+      r=await fetch(`${apiBase}/api/v2/phase2/ingest`,{
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+      });
+    }catch(netErr){
+      throw new Error(`Backend unreachable at ${apiBase} (${netErr.message}). Verify the server `+
+        `is running, the API Base field matches its host/port, and CORS allows this page's origin.`);
+    }
+    if(!r.ok){ const err=await r.text(); throw new Error(`Backend error ${r.status}: ${err.substring(0,120)}`); }
+    const res=await r.json();
+    P2.scanId=res.scan_id||P2.scanId;
+    p2log('ORCHESTRATOR',`Scan ID: ${P2.scanId} — Phase 2 orchestrator started`,'success');
+    setP2Prog(10);
+    if(P2.ws) P2.ws.close();
+    setTimeout(()=>connectWS(),400);
+    P2.abortCtrl=new AbortController();
+    pollStatus(apiBase,P2.scanId,P2.abortCtrl.signal);
+  }catch(err){
+    // No demo-mode fallback: if this fails, report it honestly rather than fabricating results.
+    // This asset/tech/API/exposure-graph flow below (/api/v2/phase2/ingest + the /ws/{scan_id}
+    // websocket) was never backed by a real implementation. The real, working Phase 2 — an actual
+    // TCP port scanner — lives in the Admin Panel under "Port Scanner" instead, calling the real
+    // backend at /api/v2/phase2/scans. See IMPLEMENTATION_NOTES.md for why.
+    p2log('ERROR','Backend unreachable or this endpoint is not implemented: '+err.message,'error');
+    p2log('SYSTEM','This panel\'s asset/graph view has no backend behind it. For real port scanning, '+
+      'use the Admin Panel → Port Scanner.','warning');
+    toast('Not implemented here — use Admin Panel → Port Scanner for real scans','err');
+    document.getElementById('p2runBtn').disabled=false;
+    document.getElementById('p2runBtn').innerHTML='RUN PHASE 2';
+    document.getElementById('p2stopBtn').style.display='none';
+    setP2Status('error');
+    P2.scanning=false;
+  }
+}
+
+function buildIngestPayload(){
+  const p1=P2.p1Data||{};
+  return {
+    scan_id:P2.scanId, targets:p1.targets||[],
+    phase1_findings:p1.findings||[], cve_findings:p1.cve_findings||[],
+    attack_vectors:p1.attack_vectors||[], wayback_urls:p1.wayback_sample||[],
+    statistics:p1.statistics||{},
+    config:{
+      intensity:parseInt(document.getElementById('cfgIntensity').value),
+      threads:parseInt(document.getElementById('cfgThreads').value),
+      priority_filter:document.getElementById('cfgPriority').value,
+      katana_depth:parseInt(document.getElementById('cfgDepth').value),
+      modules:[...activeModules]
+    }
+  };
+}
+
+async function pollStatus(apiBase,scanId,signal){
+  while(P2.scanning&&!signal.aborted){
+    try{
+      const r=await fetch(`${apiBase}/api/v2/phase2/status/${scanId}`,{signal});
+      if(r.ok){ const data=await r.json(); syncFromStatus(data); }
+    }catch(e){ /* ws handles it */ }
+    await new Promise(res=>setTimeout(res,3500));
+  }
+}
+function syncFromStatus(data){
+  if(data.progress!==undefined) setP2Prog(data.progress);
+  if(data.stats){ Object.assign(P2.stats,data.stats); updateP2Stats(); }
+  if(data.phase) setP2Status(data.phase);
+  if(data.assets&&data.assets.length>P2.assets.length) data.assets.slice(P2.assets.length).forEach(a=>onAssetEvent(a));
+  if(data.tech_profile&&data.tech_profile.length>P2.techProfile.length) data.tech_profile.slice(P2.techProfile.length).forEach(t=>onTechEvent(t));
+  if(data.api_endpoints&&data.api_endpoints.length>P2.apiEndpoints.length) data.api_endpoints.slice(P2.apiEndpoints.length).forEach(e=>onApiEvent(e));
+  if(data.exposures&&data.exposures.length>P2.exposures.length) data.exposures.slice(P2.exposures.length).forEach(e=>onExposureEvent(e));
+  if(data.graph) onGraphEvent(data.graph);
+  if(data.status==='complete') onScanComplete(data);
+}
+
+async function stopPhase2(){
+  if(P2.abortCtrl) P2.abortCtrl.abort();
+  P2.scanning=false; setP2Status('aborted');
+  p2log('SYSTEM','Phase 2 aborted by user','error');
+  if(P2.scanId){
+    const apiBase=document.getElementById('apiBase').value;
+    try{ await fetch(`${apiBase}/api/v2/phase2/stop/${P2.scanId}`,{method:'POST'}); }catch(e){}
+  }
+  document.getElementById('p2runBtn').disabled=false;
+  document.getElementById('p2runBtn').innerHTML='⚡ RUN AGAIN';
+  document.getElementById('p2stopBtn').style.display='none';
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 2 — EVENT HANDLERS
+// ══════════════════════════════════════════════
+function onAssetEvent(asset){
+  if(!P2.assets.find(a=>a.host===asset.host)){
+    P2.assets.push(asset); P2.stats.a=P2.assets.length; updateP2Stats(); renderAssets();
+    document.getElementById('badge-a').style.display='inline';
+    document.getElementById('badge-a').textContent=P2.assets.length;
+  }
+}
+function onTechEvent(tech){
+  if(!P2.techProfile.find(t=>t.name===tech.name&&t.version===tech.version)){
+    P2.techProfile.push(tech); renderTechProfile();
+    document.getElementById('badge-t').style.display='inline';
+    document.getElementById('badge-t').textContent=P2.techProfile.length;
+  }
+}
+function onApiEvent(ep){
+  P2.apiEndpoints.push(ep); P2.stats.e=P2.apiEndpoints.length; updateP2Stats(); renderApiInventory();
+  document.getElementById('badge-api').style.display='inline';
+  document.getElementById('badge-api').textContent=P2.apiEndpoints.length;
+}
+function onExposureEvent(exp){
+  P2.exposures.push(exp);
+  if(exp.severity==='critical'||exp.severity==='high') P2.stats.r++;
+  updateP2Stats(); renderExposures();
+  document.getElementById('badge-e').style.display='inline';
+  document.getElementById('badge-e').textContent=P2.exposures.length;
+  if(exp.severity==='critical') p2log('EXPOSURE','⚠ CRITICAL: '+exp.title+' — '+exp.host,'vuln');
+}
+function onGraphEvent(graphData){
+  if(graphData.nodes) P2.graphData.nodes=graphData.nodes;
+  if(graphData.edges) P2.graphData.edges=graphData.edges;
+  renderGraph();
+}
+function onScanComplete(data){
+  P2.scanning=false; setP2Status('complete'); setP2Prog(100);
+  if(P2.completeTimeout){ clearTimeout(P2.completeTimeout); P2.completeTimeout=null; }
+  document.getElementById('p2runBtn').disabled=false;
+  document.getElementById('p2runBtn').innerHTML='⚡ RUN AGAIN';
+  document.getElementById('p2stopBtn').style.display='none';
+  p2logSep();
+  p2log('SYSTEM','═══ Phase 2 Complete ═══','phase');
+  p2log('SYSTEM',`Assets: ${P2.assets.length} · Endpoints: ${P2.apiEndpoints.length} · Exposures: ${P2.exposures.length}`,'success');
+
+  // Force every panel to re-render even if its event type never fired —
+  // this is what actually clears a stuck "FINGERPRINTING.../DISCOVERING.../
+  // ANALYZING..." spinner. Each render*() function already shows a
+  // "NO DATA" empty-state when its array is empty (see e.g. apiList check
+  // at line ~2162); we just need to guarantee it gets called at least once.
+  renderTechProfile();
+  renderApiInventory();
+  renderExposures();
+  renderGraph();
+  if(!P2.techProfile.length) document.getElementById('techGrid').innerHTML='<div class="empty"><div class="empty-ico">⊘</div><div class="empty-t">// NO DATA RETURNED</div></div>';
+  if(!P2.graphData.nodes.length) document.getElementById('graphEmpty').style.display='flex';
+
+  buildP2JsonOutput();
+  toast('✓ Phase 2 complete — '+P2.exposures.length+' exposures found','ok');
+}
+
+// Hard timeout safety net: if a scan never reaches 'complete' (e.g. the
+// backend crashes mid-run or drops the WS without sending an error event),
+// force the UI out of the stuck "RUNNING" state after 90s instead of
+// spinning forever.
+function armP2CompleteTimeout(){
+  if(P2.completeTimeout) clearTimeout(P2.completeTimeout);
+  P2.completeTimeout=setTimeout(()=>{
+    if(!P2.scanning) return;
+    p2log('SYSTEM','Scan timed out waiting for completion — check backend logs','error');
+    toast('Phase 2 timed out — see log','err');
+    onScanComplete({});
+  },90000);
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 2 — UI HELPERS
+// ══════════════════════════════════════════════
+function swTab2(name,el){
+  document.querySelectorAll('#view-phase2 .tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('#view-phase2 .tc').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('tc2-'+name).classList.add('on');
+  if(name==='graph') setTimeout(renderGraph,50);
+}
+function setAssetFilt(f,btn){
+  P2.assetFilter=f;
+  document.querySelectorAll('.inv-toolbar .itbtn').forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel'); renderAssets();
+}
+function setApiFilt(f,btn){
+  P2.apiFilter=f;
+  document.querySelectorAll('#apiToolbar .itbtn').forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel'); renderApiInventory();
+}
+function setP2Status(s){
+  if(currentPhase!==2) return;
+  const dot=document.getElementById('sdot');
+  const txt=document.getElementById('stxt');
+  if(s==='running'){dot.className='dot pink';txt.textContent='RUNNING';}
+  else if(s==='complete'){dot.className='dot ready';txt.textContent='COMPLETE';}
+  else if(s==='aborted'){dot.className='dot warn';txt.textContent='ABORTED';}
+  else{dot.className='dot';txt.textContent=s.toUpperCase();}
+}
+function updateP2Stats(){
+  document.getElementById('st-a').textContent=P2.stats.a;
+  document.getElementById('st-v').textContent=P2.stats.v;
+  document.getElementById('st-e').textContent=P2.stats.e;
+  document.getElementById('st-r').textContent=P2.stats.r;
+}
+function setP2Prog(pct){
+  document.getElementById('p2scanProg').style.display='block';
+  document.getElementById('p2scanProgFill').style.width=pct+'%';
+}
+function p2log(tool,msg,level=''){
+  const wrap=document.getElementById('p2termLog');
+  if(P2.logCount===0) wrap.innerHTML='';
+  const ts=new Date().toTimeString().slice(0,8);
+  const el=document.createElement('div'); el.className='le';
+  const c=TOOL_COLORS[tool.toUpperCase()]||'#94a3b8';
+  el.innerHTML=`<span class="lt">${ts}</span><span class="lk" style="color:${c}">[${escHtml(tool.toUpperCase())}]</span><span class="lm ${level}">${escHtml(msg)}</span>`;
+  wrap.appendChild(el); wrap.scrollTop=wrap.scrollHeight; P2.logCount++;
+}
+function p2logSep(){
+  const wrap=document.getElementById('p2termLog');
+  const hr=document.createElement('hr'); hr.className='sep-line'; wrap.appendChild(hr);
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 2 — RENDER FUNCTIONS
+// ══════════════════════════════════════════════
+function renderAssets(){
+  const filtered=P2.assetFilter==='all'?P2.assets:P2.assets.filter(a=>a.risk===P2.assetFilter);
+  if(!filtered.length){ document.getElementById('assetTableWrap').innerHTML='<div class="empty"><div class="empty-ico">⬡</div><div class="empty-t">// NO ASSETS MATCH</div></div>'; return; }
+  const sorted=[...filtered].sort((a,b)=>({critical:0,high:1,medium:2,low:3}[a.risk]||4)-({critical:0,high:1,medium:2,low:3}[b.risk]||4));
+  document.getElementById('assetTableWrap').innerHTML=`
+  <table class="inv-table">
+    <thead><tr><th>STATUS</th><th>HOST</th><th>IP</th><th>RISK</th><th>TYPE</th><th>PORTS</th><th>TECH</th></tr></thead>
+    <tbody>${sorted.map(a=>`<tr>
+      <td><span class="status-dot ${a.status||'unknown'}"></span></td>
+      <td class="host">${escHtml(a.host||'')}</td>
+      <td class="ip-cell">${escHtml((a.ips||[]).join(', ')||'—')}</td>
+      <td><span class="risk-pill ${a.risk||'low'}">${(a.risk||'low').toUpperCase()}</span></td>
+      <td><span class="tag ${a.type||'web'}">${(a.type||'web').toUpperCase()}</span></td>
+      <td>${(a.ports||[]).map(p=>`<span class="port-badge">${p}</span>`).join('')||'—'}</td>
+      <td>${(a.technologies||[]).slice(0,3).map(t=>`<span class="tech-badge">${escHtml(t)}</span>`).join('')||'—'}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+const TECH_ICONS={'nginx':'🟩','apache':'🔶','wordpress':'🔵','react':'⚛','angular':'🔴','vue':'💚','jquery':'📦','php':'🐘','nodejs':'🟢','python':'🐍','java':'☕','mysql':'🐬','mongodb':'🍃','redis':'🔴','postgresql':'🐘','docker':'🐳','kubernetes':'☸','cloudflare':'🟠','aws':'☁','default':'⚙'};
+function renderTechProfile(){
+  const g=document.getElementById('techGrid');
+  if(!P2.techProfile.length){ g.innerHTML='<div class="empty"><div class="empty-ico">⊙</div><div class="empty-t">// NO TECH DETECTED</div></div>'; return; }
+  document.getElementById('techSummary').style.display='block';
+  const cats=[...new Set(P2.techProfile.map(t=>t.category||'other'))];
+  document.getElementById('techStats').innerHTML=cats.map(c=>{
+    const count=P2.techProfile.filter(t=>(t.category||'other')===c).length;
+    return `<span style="font-family:'JetBrains Mono',monospace;font-size:8px;padding:2px 7px;background:rgba(109,40,217,.08);border:1px solid rgba(109,40,217,.2);border-radius:2px;color:#a78bfa">${c.toUpperCase()} ${count}</span>`;
+  }).join('');
+  g.innerHTML=P2.techProfile.map(t=>{
+    const icon=TECH_ICONS[(t.name||'').toLowerCase().replace(/\s.*/,'')]||TECH_ICONS.default;
+    const hasCve=t.cves&&t.cves.length>0;
+    const cveSev=hasCve&&t.cves.some(c=>c.score>=9)?'':'warn';
+    return `<div class="tech-card">
+      <div class="tech-card-h"><div class="tech-icon">${icon}</div>
+        <div><div class="tech-name">${escHtml(t.name||'Unknown')}</div>
+        <div class="tech-version">${escHtml(t.version||'version unknown')}</div></div></div>
+      <div class="tech-category">${escHtml(t.category||'uncategorized')}</div>
+      <div class="tech-hosts">${(t.hosts||[]).length} host(s) · ${(t.confidence||0)}% confidence</div>
+      ${hasCve?`<div class="tech-cve-flag ${cveSev}">⚠ ${t.cves.length} CVE(s) · CVSS ${Math.max(...t.cves.map(c=>c.score||0)).toFixed(1)}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+let _apiOpenIdx=new Set();
+function renderApiInventory(){
+  const filtered=P2.apiFilter==='all'?P2.apiEndpoints:P2.apiFilter==='vuln'?P2.apiEndpoints.filter(e=>e.vulnerabilities&&e.vulnerabilities.length):P2.apiEndpoints.filter(e=>e.method===P2.apiFilter);
+  document.getElementById('apiCount').textContent=`${filtered.length} / ${P2.apiEndpoints.length} endpoints`;
+  if(!filtered.length){ document.getElementById('apiList').innerHTML='<div class="empty"><div class="empty-ico">⊛</div><div class="empty-t">// NO ENDPOINTS MATCH</div></div>'; return; }
+  document.getElementById('apiList').innerHTML=filtered.map((ep,i)=>{
+    const vulns=ep.vulnerabilities||[]; const params=ep.parameters||[]; const isOpen=_apiOpenIdx.has(i);
+    return `<div class="api-card">
+      <div class="api-h" onclick="togApi(${i})">
+        <span class="api-method ${ep.method||'GET'}">${ep.method||'GET'}</span>
+        <span class="api-path">${escHtml(ep.path||'/')}</span>
+        <span class="api-host">${escHtml(ep.host||'')}</span>
+        ${vulns.length?`<span class="tag critical" style="margin-left:6px">VULN</span>`:''}
+        <span class="chev${isOpen?' open':''}" id="api-chev-${i}">▶</span>
+      </div>
+      <div class="api-body${isOpen?' open':''}" id="api-body-${i}">
+        ${ep.description?`<div style="margin-bottom:6px">${escHtml(ep.description)}</div>`:''}
+        ${ep.status_code?`<div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted2);margin-bottom:5px">Status: ${ep.status_code} · Content-Type: ${escHtml(ep.content_type||'unknown')}</div>`:''}
+        ${params.length?`<div class="api-params">${params.map(p=>`<span class="api-param">${escHtml(p)}</span>`).join('')}</div>`:''}
+        ${vulns.map(v=>`<div class="api-vuln-flag">⚠ ${escHtml(v.type||'Vulnerability')}: ${escHtml(v.description||'')}</div>`).join('')}
+        ${ep.curl?`<div style="margin-top:7px;padding:6px 9px;background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--green)">${escHtml(ep.curl)}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+function togApi(i){ if(_apiOpenIdx.has(i)) _apiOpenIdx.delete(i); else _apiOpenIdx.add(i); renderApiInventory(); }
+
+let _expOpen=new Set();
+function renderExposures(){
+  const list=P2.exposures;
+  if(!list.length){ document.getElementById('expList').innerHTML='<div class="empty"><div class="empty-ico">◎</div><div class="empty-t">// NO EXPOSURES FOUND</div></div>'; return; }
+  document.getElementById('expSummary').style.display='grid';
+  const crit=list.filter(e=>e.severity==='critical').length;
+  document.getElementById('exp-crit').textContent=crit;
+  document.getElementById('exp-high').textContent=list.filter(e=>e.severity==='high').length;
+  document.getElementById('exp-med').textContent=list.filter(e=>e.severity==='medium').length;
+  document.getElementById('exp-low').textContent=list.filter(e=>e.severity==='low').length;
+  document.getElementById('exp-total').textContent=list.length;
+  const order={critical:0,high:1,medium:2,low:3};
+  const sorted=[...list].sort((a,b)=>(order[a.severity]||4)-(order[b.severity]||4));
+  document.getElementById('expList').innerHTML=sorted.map((e,i)=>{
+    const score=e.cvss||0;
+    const barColor=score>=9?'#f43f5e':score>=7?'#fb923c':score>=4?'#f59e0b':'#00e87a';
+    const isOpen=_expOpen.has(i);
+    return `<div class="exp-card ${e.severity||'medium'}">
+      <div class="exp-h" onclick="togExp(${i})">
+        <span class="tag ${e.severity||'medium'}">${(e.severity||'MEDIUM').toUpperCase()}</span>
+        <span class="exp-title">${escHtml(e.title||'Unknown Exposure')}</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted2)">${escHtml(e.host||'')}</span>
+        ${score?`<span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:${barColor};margin-left:8px">${score.toFixed(1)}</span>`:''}
+        <span class="chev${isOpen?' open':''}" id="exp-chev-${i}" style="margin-left:6px">▶</span>
+      </div>
+      <div class="exp-body${isOpen?' open':''}" id="exp-body-${i}">
+        <div style="margin-bottom:7px">${escHtml(e.description||'')}</div>
+        ${score?`<div class="cvss-bar-wrap"><span style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted)">CVSS</span><div class="cvss-bar"><div class="cvss-fill" style="width:${Math.min(100,score*10)}%;background:${barColor}"></div></div><span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:${barColor}">${score.toFixed(1)}</span></div>`:''}
+        ${e.evidence?`<div class="exp-evidence">${escHtml(e.evidence)}</div>`:''}
+        ${e.cves&&e.cves.length?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${e.cves.map(c=>`<span style="font-family:'JetBrains Mono',monospace;font-size:8px;padding:2px 6px;background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.2);color:var(--red);border-radius:2px">${escHtml(c)}</span>`).join('')}</div>`:''}
+        ${e.remediation?`<div class="exp-remediation"><strong>Remediation:</strong> ${escHtml(e.remediation)}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+function togExp(i){ if(_expOpen.has(i)) _expOpen.delete(i); else _expOpen.add(i); renderExposures(); }
+
+// ══════════════════════════════════════════════
+//  RELATIONSHIP GRAPH
+// ══════════════════════════════════════════════
+const NODE_COLORS={domain:'#00c8ff',api:'#e879f9',critical:'#f43f5e',high:'#fb923c',tech:'#a78bfa',service:'#2dd4bf',default:'#5a7a96'};
+function renderGraph(){
+  const svg=document.getElementById('graphSVG');
+  const empty=document.getElementById('graphEmpty');
+  const nodes=P2.graphData.nodes||[];
+  const edges=P2.graphData.edges||[];
+  if(!nodes.length){ empty.style.display='flex'; svg.innerHTML=''; return; }
+  empty.style.display='none';
+  const W=svg.parentElement.clientWidth||800;
+  const H=svg.parentElement.clientHeight||500;
+  const cx=W/2,cy=H/2;
+  const pos={};
+  if(P2.graphMode==='circular'){
+    nodes.forEach((n,i)=>{ const angle=(i/nodes.length)*2*Math.PI-Math.PI/2; const r=Math.min(W,H)*0.35; pos[n.id]={x:cx+r*Math.cos(angle),y:cy+r*Math.sin(angle)}; });
+  } else if(P2.graphMode==='tree'){
+    const incoming=new Set(edges.map(e=>e.target));
+    const roots=nodes.filter(n=>!incoming.has(n.id));
+    const others=nodes.filter(n=>incoming.has(n.id));
+    roots.forEach((n,i)=>{ pos[n.id]={x:cx+(i-(roots.length-1)/2)*120,y:80}; });
+    others.forEach((n,i)=>{ pos[n.id]={x:60+(i%(Math.floor(W/130)))*130,y:160+Math.floor(i/(Math.floor(W/130)))*90}; });
+  } else {
+    nodes.forEach(n=>{ if(!pos[n.id]) pos[n.id]={x:cx+(Math.random()-.5)*W*.7,y:cy+(Math.random()-.5)*H*.7}; });
+  }
+  let svgContent=`<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="rgba(255,255,255,.15)"/></marker></defs>`;
+  svgContent+=edges.map(e=>{ const s=pos[e.source],t=pos[e.target]; if(!s||!t) return ''; return `<line x1="${s.x}" y1="${s.y}" x2="${t.x}" y2="${t.y}" stroke="rgba(255,255,255,.08)" stroke-width="1" marker-end="url(#arr)"/>`; }).join('');
+  svgContent+=nodes.map(n=>{ const p=pos[n.id]; if(!p) return ''; const col=NODE_COLORS[n.type]||NODE_COLORS[n.risk]||NODE_COLORS.default; const r=n.type==='domain'?9:7; const label=(n.label||n.id||'').substring(0,22);
+    return `<g style="cursor:pointer" onmouseenter="showNodeTip(event,'${escHtml(n.id)}','${escHtml(n.label||n.id)}','${escHtml(n.type||'')}','${escHtml(n.risk||'')}')" onmouseleave="hideNodeTip()"><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${col}" fill-opacity=".85" stroke="${col}" stroke-width="1.5" stroke-opacity=".4"/><text x="${p.x}" y="${p.y+r+11}" text-anchor="middle" font-family="JetBrains Mono" font-size="8" fill="rgba(226,232,240,.6)">${escHtml(label)}</text></g>`;
+  }).join('');
+  svg.innerHTML=svgContent;
+}
+function showNodeTip(e,id,label,type,risk){
+  const tip=document.getElementById('nodeTooltip');
+  tip.innerHTML=`<div style="color:var(--pink);margin-bottom:3px;font-weight:700">${escHtml(label||id)}</div><div style="color:var(--muted2)">Type: ${escHtml(type)} · Risk: ${escHtml(risk||'—')}</div>`;
+  tip.style.display='block'; tip.style.left=(e.offsetX+12)+'px'; tip.style.top=(e.offsetY-10)+'px';
+}
+function hideNodeTip(){ document.getElementById('nodeTooltip').style.display='none'; }
+function setGraphMode(mode,btn){ P2.graphMode=mode; document.querySelectorAll('.gtbtn').forEach(b=>b.classList.remove('sel')); btn.classList.add('sel'); renderGraph(); }
+function exportGraph(){
+  const svg=document.getElementById('graphSVG');
+  const blob=new Blob([svg.outerHTML],{type:'image/svg+xml'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`sentinel_graph_${Date.now()}.svg`; a.click();
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 2 — [REMOVED] DEMO MODE
+// ══════════════════════════════════════════════
+// A fabricated-results generator previously lived here (sampleAssets,
+// sampleTech, sampleApis, sampleExposures — all invented data, never a
+// real scan). Removed per explicit instruction: no demo mode, no
+// simulated scans, no mock data presented as real output. The real
+// Phase 2 port scanner lives in the Admin Panel (Admin Panel → Port
+// Scanner), calling the real backend at /api/v2/phase2/scans — see
+// IMPLEMENTATION_NOTES.md for why it's there rather than wired into this
+// page's old asset/tech/exposure-graph widgets below, whose data shape
+// doesn't fit port-scan output.
+function buildP2JsonOutput(){
+  P2.jsonData={
+    scan_id:P2.scanId, scan_time:new Date().toISOString(),
+    phase1_summary:P2.p1Data?.statistics||{},
+    phase2_statistics:{
+      total_assets:P2.assets.length, total_api_endpoints:P2.apiEndpoints.length,
+      total_technologies:P2.techProfile.length, total_exposures:P2.exposures.length,
+      critical_exposures:P2.exposures.filter(e=>e.severity==='critical').length,
+      high_exposures:P2.exposures.filter(e=>e.severity==='high').length
+    },
+    assets:P2.assets, tech_profile:P2.techProfile,
+    api_inventory:P2.apiEndpoints, exposure_report:P2.exposures,
+    graph:{nodes:P2.graphData.nodes.length,edges:P2.graphData.edges.length}
+  };
+  document.getElementById('p2jsonOut').innerHTML=syntaxHL(P2.jsonData);
+}
+function p2copyJSON(){
+  if(!P2.jsonData){toast('No data yet','err');return;}
+  navigator.clipboard.writeText(JSON.stringify(P2.jsonData,null,2));
+  toast('✓ Copied to clipboard');
+}
+function p2dlJSON(fmt){
+  if(!P2.jsonData){toast('No data yet','err');return;}
+  let content,type,ext;
+  if(fmt==='csv'){
+    const rows=[['host','risk','type','ips','ports','technologies','status']];
+    P2.assets.forEach(a=>rows.push([a.host,a.risk,a.type,(a.ips||[]).join('|'),(a.ports||[]).join('|'),(a.technologies||[]).join('|'),a.status]));
+    content=rows.map(r=>r.map(c=>`"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+    type='text/csv'; ext='csv';
+  } else if(fmt==='html'){
+    const crit=P2.exposures.filter(e=>e.severity==='critical');
+    const high=P2.exposures.filter(e=>e.severity==='high');
+    content=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>WebPwn Collective Phase 2 Report</title>
+<style>body{font-family:monospace;background:#04080f;color:#e2e8f0;padding:30px;max-width:1000px;margin:0 auto}h1{color:#e879f9;border-bottom:1px solid #162030;padding-bottom:10px}h2{color:#00c8ff;font-size:14px;margin-top:25px;letter-spacing:.12em}table{width:100%;border-collapse:collapse;margin:10px 0}th{background:#0f1724;color:#3d5470;font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:8px}td{padding:8px;border-bottom:1px solid #162030;font-size:12px}.crit{color:#f43f5e}.high{color:#fb923c}</style></head><body>
+<h1>WebPwn Collective // Phase 2 Exposure Report</h1>
+<p style="color:#5a7a96;font-size:12px">Generated: ${new Date().toISOString()} · Scan: ${P2.scanId||'—'}</p>
+<h2>CRITICAL EXPOSURES (${crit.length})</h2>
+<table><tr><th>Title</th><th>Host</th><th>CVSS</th></tr>${crit.map(e=>`<tr><td class="crit">${e.title}</td><td>${e.host}</td><td>${e.cvss||'—'}</td></tr>`).join('')}</table>
+<h2>HIGH SEVERITY (${high.length})</h2>
+<table><tr><th>Title</th><th>Host</th><th>CVSS</th></tr>${high.map(e=>`<tr><td class="high">${e.title}</td><td>${e.host}</td><td>${e.cvss||'—'}</td></tr>`).join('')}</table>
+<h2>ASSET INVENTORY (${P2.assets.length})</h2>
+<table><tr><th>Host</th><th>Risk</th><th>Type</th><th>Technologies</th></tr>${P2.assets.map(a=>`<tr><td>${a.host}</td><td class="${a.risk}">${a.risk}</td><td>${a.type}</td><td>${(a.technologies||[]).join(', ')}</td></tr>`).join('')}</table>
+</body></html>`;
+    type='text/html'; ext='html';
+  } else { content=JSON.stringify(P2.jsonData,null,2); type='application/json'; ext='json'; }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type}));
+  a.download=`sentinel_phase2_${Date.now()}.${ext}`; a.click();
+}
+function exportAssets(){ p2dlJSON('csv'); }
+</script>
+</body>
+</html>

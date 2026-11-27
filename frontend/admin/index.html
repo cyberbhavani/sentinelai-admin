@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebPwn Collective // Admin Panel</title>
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body>
+
+<!-- ── Login ── -->
+<div id="loginScreen">
+  <form class="login-card" id="loginForm">
+    <div class="login-logo">WEBPWN COLLECTIVE // ADMIN</div>
+    <div class="login-sub">// Authorized administrators only</div>
+    <div class="field"><label>Username</label><input id="loginUsername" autocomplete="username" required></div>
+    <div class="field"><label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label>MFA code (if enabled)</label><input id="loginMfa" autocomplete="one-time-code" placeholder="123456"></div>
+    <button class="btn" id="loginBtn" type="submit">SIGN IN</button>
+    <div class="err-msg" id="loginErr"></div>
+  </form>
+</div>
+
+<!-- ── App ── -->
+<div id="app">
+  <div class="shell">
+    <div class="sidebar">
+      <div class="side-logo">WEBPWN COLLECTIVE // ADMIN</div>
+      <div class="nav-item" id="nav-dashboard" data-view="dashboard">📊 Dashboard</div>
+      <div class="nav-item" id="nav-keys" data-view="keys">🔑 API Keys</div>
+      <div class="nav-item" id="nav-rotation" data-view="rotation">🔄 Rotation</div>
+      <div class="nav-item" id="nav-scanner" data-view="scanner">🎯 Port Scanner</div>
+      <div class="nav-item" id="nav-netproxies" data-view="netproxies">🌐 Network Proxies</div>
+      <div class="nav-item" id="nav-logs" data-view="logs">📡 Network Logs</div>
+      <div class="nav-item" id="nav-security" data-view="security">🛡 Security Events</div>
+      <div class="nav-item" id="nav-audit" data-view="audit">📋 Audit Log</div>
+      <div class="nav-item" id="nav-admins" data-view="admins" data-requires-super-admin>👤 Administrators</div>
+      <div class="sidebar-foot">
+        <div id="whoBox"></div>
+        <button class="btn-ghost" id="logoutBtn" style="width:100%">Log out</button>
+      </div>
+    </div>
+    <div class="main">
+      <div class="view" id="view-dashboard"></div>
+      <div class="view" id="view-keys"></div>
+      <div class="view" id="view-rotation"></div>
+      <div class="view" id="view-scanner"></div>
+      <div class="view" id="view-netproxies"></div>
+      <div class="view" id="view-logs"></div>
+      <div class="view" id="view-security"></div>
+      <div class="view" id="view-audit"></div>
+      <div class="view" id="view-admins"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalBody"></div>
+</div>
+
+<script src="assets/admin.js"></script>
+</body>
+</html>
